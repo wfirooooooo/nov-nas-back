@@ -15,6 +15,7 @@ nov-nas-back 通过原生 SMB/UNC 读取 NAS 共享文件夹，复用 Windows �
 
 - **原生 SMB / UNC 访问** — 直接读取 `\\nas\share`，复用 Windows 凭据管理器已存凭据，无需单独管理密码。
 - **快照式增量备份** — 每次备份写入 `dest/.snapshots/` 下的新时间戳快照目录，永不原地覆盖。未变文件硬链接复用上一快照（几乎不占额外空间），仅新增或变化的文件才真正拷贝。
+- **可选非对称公钥加密存储** — 采用 X25519 + XChaCha20-Poly1305 STREAM 混合加密（仅加密文件内容，支持按 job 独立开关与公钥文件/环境变量跨平台配置）；备份机**仅持有公钥（`nvpub1:...`）**即可单向加密同步与免解密硬链接去重，私钥（`nvsec1:...`）完全离线保管、仅在恢复时使用。
 - **防勒索** — 见下文[防勒索防护](#防勒索防护)。
 - **完整性校验与恢复** — `verify`、`list`、`restore` 子命令用于审计与恢复快照。
 - **并行扫描** — 文件比对（元数据 + 内容哈希）用 rayon 并行执行，隐藏大目录树下的 NAS 网络延迟。
@@ -121,10 +122,11 @@ nov-nas-back verify --help
 | 命令 | 说明 |
 |------|------|
 | `run` | 执行全部任务，或用 `--job <name>` 仅执行单个任务。 |
-| `check` | 校验配置与源/目标路径可达性（用于排障）。 |
-| `verify` | 依据清单校验快照完整性；`--all` 审计全部快照。 |
-| `list` | 列出全部（或指定 job）的快照及其文件数。 |
-| `restore` | 将指定快照恢复到目标目录。 |
+| `check` | 校验配置、源/目标路径可达性与加密公钥可用性（用于排障）。 |
+| `verify` | 依据清单校验快照完整性（默认无需私钥）；`--all` 审计全部快照，`--decrypt` 需提供私钥校验 AEAD 标签。 |
+| `list` | 列出全部（或指定 job）的快照及其文件数与加密标记。 |
+| `restore` | 将指定快照恢复到目标目录（加密快照自动流式解密，需提供离线私钥）。 |
+| `keygen` | 生成 X25519 非对称密钥对（公钥 `nvpub1:...` 部署到备份机，私钥 `nvsec1:...` 离线保管）。 |
 
 ### `run` 参数
 
@@ -140,6 +142,9 @@ nov-nas-back verify --help
 | `--config` | `config.toml` | TOML 配置文件路径。 |
 | `--job` | （全部任务） | 仅校验指定名称的任务。 |
 | `--all` | （否） | 校验所有快照；默认仅最新。 |
+| `--decrypt` | （否） | 对加密快照额外执行流式解密校验 AEAD 认证标签（需提供私钥；默认无需私钥）。 |
+| `--private-key-file` | （继承配置） | 可选：配合 `--decrypt` 使用的私钥文件路径。 |
+| `--private-key-env` | `NOV_NAS_BACK_PRIVATE_KEY` | 可选：配合 `--decrypt` 使用的私钥环境变量名。 |
 
 ### `restore` 参数
 
@@ -149,6 +154,16 @@ nov-nas-back verify --help
 | `--job` | （必填） | 要恢复的任务名称。 |
 | `--snapshot` | （必填） | 快照目录名（时间戳，如 `20261118-090000`）。 |
 | `--target` | （必填） | 恢复目标目录。 |
+| `--private-key-file` | （继承配置） | 可选：离线私钥文件路径（`nvsec1:...`）。 |
+| `--private-key-env` | `NOV_NAS_BACK_PRIVATE_KEY` | 可选：存放离线私钥的环境变量名。 |
+
+### `keygen` 参数
+
+| 参数 | 默认值 | 说明 |
+|------|--------|------|
+| `--private-output` | （标准输出） | 私钥文件输出路径；若未指定 `--public-output`，自动生成 `<path>.pub`。 |
+| `--public-output` | （见上） | 公钥文件输出路径；二者均省略时打印公私钥到标准输出，便于存入环境变量。 |
+| `--force` | （否） | 允许覆盖已存在的密钥文件。 |
 
 示例：
 
@@ -190,9 +205,15 @@ nov-nas-back restore --config config.toml \
 | `global.change_rate_threshold` | 数值 | `0.3` | 变化率门禁阈值；`0` 表示禁用门禁。 |
 | `global.min_changed_files` | 整数 | `100` | 门禁绝对值兜底（避免小目录误报）。 |
 | `global.verify` | 字符串 | `"sample"` | 内容校验级别：`size`、`sample` 或 `full`。 |
+| `global.encryption.enabled` | 布尔 | `false` | 全局默认是否开启加密存储。 |
+| `global.encryption.public_key_file` | 字符串 | （无） | 公钥文件路径（`nvpub1:...`），备份机只需公钥。 |
+| `global.encryption.public_key_env` | 字符串 | （无） | 存放公钥的环境变量名（优先于 `public_key_file`）。 |
 | `jobs[].name` | 字符串 | （必填） | 任务名称，供 `--job` 与日志使用。 |
 | `jobs[].source` | 字符串 | （必填） | NAS 共享文件夹的 UNC 路径。 |
 | `jobs[].dest` | 字符串 | （必填） | 本地目标目录。 |
+| `jobs[].encrypt` | 布尔 | （继承全局） | 可选：单独开启或关闭本任务加密。 |
+| `jobs[].public_key_file` | 字符串 | （继承全局） | 可选：本任务专属公钥文件路径。 |
+| `jobs[].public_key_env` | 字符串 | （继承全局） | 可选：本任务专属公钥环境变量名。 |
 
 示例：
 

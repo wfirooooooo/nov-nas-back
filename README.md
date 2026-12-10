@@ -25,6 +25,7 @@ for Windows Task Scheduler.
 
 - **Native SMB / UNC access** — reads `\\nas\share` directly and reuses credentials already stored in Windows Credential Manager. No separate password management.
 - **Snapshot-based incremental backup** — every run writes a new timestamped snapshot under `dest/.snapshots/`. Unchanged files are hard-linked from the previous snapshot (near-zero extra storage); only new or changed files are actually copied.
+- **Optional asymmetric public-key encryption** — hybrid X25519 + XChaCha20-Poly1305 STREAM encryption for file contents with per-job toggles and cross-platform key file / environment variable support. The backup machine only holds the **public key (`nvpub1:...`)** for one-way encryption and hard-link deduplication; the **private key (`nvsec1:...`)** stays completely offline until restore.
 - **Ransomware protection** — see [below](#ransomware-protection).
 - **Integrity verification & restore** — `verify`, `list`, and `restore` subcommands to audit and recover snapshots.
 - **Parallel scan** — file comparison (metadata + content hashing) runs in parallel with rayon, hiding NAS network latency over large directory trees.
@@ -155,10 +156,11 @@ nov-nas-back verify --help
 | Command   | Description |
 |-----------|-------------|
 | `run`     | Execute backups for all jobs, or a single job via `--job <name>`. |
-| `check`   | Validate the config and source/destination reachability (for troubleshooting). |
-| `verify`  | Verify snapshot integrity against its manifest; `--all` audits every snapshot. |
-| `list`    | List all (or a single job's) snapshots with their file counts. |
-| `restore` | Restore a specific snapshot to a target directory. |
+| `check`   | Validate config, source/destination reachability, and encryption public key availability. |
+| `verify`  | Verify snapshot integrity against its manifest (keyless by default); `--all` audits every snapshot, `--decrypt` verifies AEAD tags with the private key. |
+| `list`    | List all (or a single job's) snapshots with file counts and encryption status. |
+| `restore` | Restore a specific snapshot to a target directory (automatically decrypts encrypted snapshots using the offline private key). |
+| `keygen`  | Generate an X25519 keypair (`nvpub1:...` for the backup machine, `nvsec1:...` kept offline). |
 
 ### `run` options
 
@@ -225,9 +227,15 @@ to avoid TOML backslash escaping.
 | `global.change_rate_threshold` | number | `0.3` | Change-rate gate threshold; `0` disables the gate. |
 | `global.min_changed_files` | integer | `100` | Absolute floor for the gate (avoids false positives on small directories). |
 | `global.verify` | string | `"sample"` | Content verification level: `size`, `sample`, or `full`. |
+| `global.encryption.enabled` | boolean | `false` | Default encryption toggle for all jobs. |
+| `global.encryption.public_key_file` | string | *(none)* | Path to a public key file (`nvpub1:...`); backup machine only needs the public key. |
+| `global.encryption.public_key_env` | string | *(none)* | Environment variable holding the public key (takes precedence over `public_key_file`). |
 | `jobs[].name` | string | *(required)* | Job name; used by `--job` and in logs. |
 | `jobs[].source` | string | *(required)* | UNC path of the NAS shared folder. |
 | `jobs[].dest` | string | *(required)* | Local destination directory. |
+| `jobs[].encrypt` | boolean | *(inherits global)* | Optional per-job encryption toggle. |
+| `jobs[].public_key_file` | string | *(inherits global)* | Optional per-job public key file override. |
+| `jobs[].public_key_env` | string | *(inherits global)* | Optional per-job public key environment variable override. |
 
 Example:
 

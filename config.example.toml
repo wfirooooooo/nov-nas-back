@@ -17,6 +17,17 @@ min_changed_files = 100
 # 内容校验级别："size" 仅元数据 | "sample" 采样哈希（默认）| "full" 全量哈希
 verify = "sample"
 
+# 非对称加密存储默认配置（可由单个 [[jobs]] 覆盖）
+# 备份机仅需配置公钥（nvpub1:...）即可单向加密备份，切勿在备份机留存私钥！
+# 私钥（nvsec1:...）离线妥善保管，仅在 restore 或 verify --decrypt 时通过命令行或环境变量提供。
+[global.encryption]
+# 全局默认是否开启加密存储（默认 false）
+enabled = false
+# 公钥文件路径（可用 `nov-nas-back keygen --private-output /offline/backup.key` 生成）
+# public_key_file = 'C:\secure\nov-nas-back.pub'
+# 存放公钥（nvpub1:...）的环境变量名（若已设置且非空，优先于 public_key_file）
+# public_key_env = "NOV_NAS_BACK_PUBLIC_KEY"
+
 # 每个 [[jobs]] 定义一个备份任务（源 → 目标）。
 # 源为群晖 NAS 共享文件夹的 UNC 路径；认证使用 Windows 凭据管理器已存凭据。
 # 注意：Windows 路径请用单引号包裹，避免 TOML 反斜杠转义问题。
@@ -24,6 +35,11 @@ verify = "sample"
 name = "photo"
 source = '\\192.168.1.10\photo\2025'
 dest   = 'D:\backup\photo'
+# 可选：单独开启/关闭本任务加密（省略则继承 global.encryption.enabled）
+# encrypt = true
+# 可选：为本任务指定专属公钥文件或环境变量（省略则继承 global.encryption）
+# public_key_file = 'C:\secure\photo.pub'
+# public_key_env = "NOV_NAS_BACK_PHOTO_PUBLIC_KEY"
 
 [[jobs]]
 name = "docs"
