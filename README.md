@@ -1,318 +1,218 @@
 # nov-nas-back
 
+[![Latest Release](https://img.shields.io/github/v/release/wfirooooooo/nov-nas-back?color=2563eb)](https://github.com/wfirooooooo/nov-nas-back/releases/latest)
+[![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-0f766e)](https://github.com/wfirooooooo/nov-nas-back/releases/latest)
+[![Encryption](https://img.shields.io/badge/encryption-X25519%20%2B%20XChaCha20--Poly1305-1e3a8a)](#asymmetric-public-key-encryption)
 [![License: MIT](https://img.shields.io/github/license/wfirooooooo/nov-nas-back)](LICENSE)
-[![Rust 2024](https://img.shields.io/badge/Rust-2024%20edition-orange)](https://www.rust-lang.org/)
-[![Platform: Windows](https://img.shields.io/badge/platform-Windows-0078D6)](https://github.com/wfirooooooo/nov-nas-back)
-[![GitHub last commit](https://img.shields.io/github/last-commit/wfirooooooo/nov-nas-back)](https://github.com/wfirooooooo/nov-nas-back)
 
-[简体中文](README.zh-CN.md)
+**English** | [简体中文](README.zh-CN.md) | [Illustrated HTML Manual](docs/manual.html)
 
-A lightweight, high-performance offline backup tool that incrementally backs up
-Synology NAS shared folders to local disk on Windows — with built-in ransomware
-protection.
+**nov-nas-back** is a fast, lightweight offline incremental backup tool for **Synology NAS** shared folders across **Windows, macOS, and Linux**. It combines **asymmetric public-key encryption** (the backup host can only encrypt and cannot decrypt historical backups), **hard-link snapshot deduplication** (zero duplicate storage for unchanged files), and **four-layer ransomware defense** in a single standalone binary.
 
-nov-nas-back reads NAS shared folders over native SMB/UNC, authenticating with
-credentials already stored in Windows Credential Manager — no extra password
-management. It performs snapshot-based incremental backups (unchanged files are
-hard-linked from the previous snapshot, so history costs almost nothing), and
-adds multiple layers of ransomware defense: versioned snapshots for rollback, a
-change-rate gate that aborts mass tampering, content hashing to catch forged
-timestamps, and a per-snapshot integrity manifest. It throttles global bandwidth
-with a token bucket and runs non-interactively with explicit exit codes, ready
-for Windows Task Scheduler.
+---
 
-## Features
+## Highlights
 
-- **Native SMB / UNC access** — reads `\\nas\share` directly and reuses credentials already stored in Windows Credential Manager. No separate password management.
-- **Snapshot-based incremental backup** — every run writes a new timestamped snapshot under `dest/.snapshots/`. Unchanged files are hard-linked from the previous snapshot (near-zero extra storage); only new or changed files are actually copied.
-- **Optional asymmetric public-key encryption** — hybrid X25519 + XChaCha20-Poly1305 STREAM encryption for file contents with per-job toggles and cross-platform key file / environment variable support. The backup machine only holds the **public key (`nvpub1:...`)** for one-way encryption and hard-link deduplication; the **private key (`nvsec1:...`)** stays completely offline until restore.
-- **Ransomware protection** — see [below](#ransomware-protection).
-- **Integrity verification & restore** — `verify`, `list`, and `restore` subcommands to audit and recover snapshots.
-- **Parallel scan** — file comparison (metadata + content hashing) runs in parallel with rayon, hiding NAS network latency over large directory trees.
-- **Global bandwidth throttle** — a token-bucket rate limiter keeps backups from saturating the network.
-- **Bounded concurrency & streaming copy** — a fixed worker pool with 1 MiB chunked streaming I/O keeps memory usage bounded and resource-friendly.
-- **Non-interactive CLI** — explicit exit codes, ready to be driven by Windows Task Scheduler.
+- **Asymmetric Public-Key Encryption (`NVENC2`)** — Hybrid **X25519 + XChaCha20-Poly1305 STREAM** authenticated encryption. The backup machine only holds the **public key (`nvpub1:...`)** for one-way encryption; the **private key (`nvsec1:...`)** stays completely offline until restore. Even if the backup machine is compromised, historical backups cannot be decrypted.
+- **Zero Duplicate Storage (Hard-Link Snapshots)** — Every backup writes atomically to `dest/.snapshots/<timestamp>/`. Subsequent runs compare source files against the previous snapshot's manifest without decrypting; unchanged files are hard-linked directly from the previous snapshot (zero re-encryption, zero re-transfer, zero extra disk space).
+- **Four-Layer Ransomware Defense** — Versioned immutable snapshots, pre-copy change-rate gate, Keyed BLAKE3 content verification (catches forged timestamps), and per-snapshot integrity manifests with optional AEAD decryption auditing.
+- **Multi-Folder & Per-Job Encryption** — Back up any number of NAS folders in one config, with global defaults and per-job encryption toggles or isolated keypairs.
+- **High Performance & Bounded Memory** — Multi-core parallel scan/verify/restore, streaming 64 KiB in-place encryption, and smooth global bandwidth throttling.
+- **Cross-Platform Interoperable** — Backups created on Windows can be verified and restored on macOS or Linux (and vice versa).
 
-## Ransomware protection
+---
 
-Ransomware that encrypts the NAS can silently corrupt backups if the next
-incremental run happily overwrites good copies with encrypted data. nov-nas-back
-defends at four layers:
+## Download & Verify
 
-1. **Versioned snapshots (P0)** — each backup is written to a fresh
-   `dest/.snapshots/<timestamp>/` directory, never overwritten in place. You can
-   always roll back to a previous snapshot.
-2. **Change-rate gate (P1)** — before copying, the scan phase counts how many
-   *existing* files changed. If the ratio exceeds `global.change_rate_threshold`
-   (and at least `global.min_changed_files`), the run aborts and raises
-   `RansomwareSuspected` instead of propagating the encryption.
-3. **Content hashing (P2)** — files that look unchanged by size + mtime can be
-   re-checked by sampled or full BLAKE3 hashing (`global.verify`), catching
-   ransomware that forges timestamps.
-4. **Integrity manifest (P3)** — every snapshot gets a `manifest.json` recording
-   each file's size + BLAKE3 hash. `verify` re-hashes the files on disk and
-   reports any mismatch, missing, or extra file.
+Download the prebuilt release archive for your platform from [**GitHub Releases**](https://github.com/wfirooooooo/nov-nas-back/releases/latest):
 
-## How it works
+| Platform | Architecture | Release Asset |
+| :--- | :--- | :--- |
+| **Windows** | x86_64 | `nov-nas-back-windows-x86_64.zip` |
+| **macOS** | Apple Silicon (arm64) | `nov-nas-back-macos-aarch64.tar.gz` |
+| **Linux** | x86_64 | `nov-nas-back-linux-x86_64.tar.gz` |
 
-```
-┌──────────────────────┐         UNC (SMB)          ┌─────────────────────┐
-│  Synology NAS        │ ────────────────────────▶ │  Windows (this tool) │
-│  \\nas\share\...     │   compare vs prev snapshot│  ──▶ local disk      │
-└──────────────────────┘   hard-link / copy        └─────────────────────┘
-                                    │
-                                    ▼
-                      dest/.snapshots/<timestamp>/
-                        ├── unchanged → hard link
-                        ├── new/changed → copy
-                        └── manifest.json (size + hash)
+Each archive includes the standalone binary, `config.example.toml`, `docs/manual.html`, and `LICENSE`. Verify checksums against `SHA256SUMS.txt` before running:
+
+```bash
+# macOS / Linux
+sha256sum -c SHA256SUMS.txt
+
+# Windows (PowerShell)
+Get-FileHash .\nov-nas-back-windows-x86_64.zip -Algorithm SHA256
 ```
 
-For each job (`source` → `dest`), the tool walks the source tree and compares
-every file against the **previous snapshot** (size + modification time, with a
-2-second tolerance to absorb cross-filesystem timestamp granularity):
-
-- **unchanged** → hard-linked from the previous snapshot (zero extra bytes);
-- **new or changed** → copied through the global token-bucket throttle in 1 MiB
-  chunks, written to a temporary file, then atomically renamed into place.
-
-After the copy phase, a `manifest.json` is written to the snapshot recording each
-file's size and BLAKE3 hash. Old snapshots are pruned to `global.keep_snapshots`
-(only after a fully successful run; failed runs keep all snapshots).
-
-## Concurrency & performance
-
-Two independent levels of parallelism:
-
-1. **Scan** — directory traversal is serial (creates directories and collects
-   file paths), but per-file comparison (metadata + content hashing) runs in
-   parallel with [rayon](https://github.com/rayon-rs/rayon), sized to the number
-   of CPU cores. This hides NAS network latency during the most I/O-heavy phase.
-   Tune it with the `RAYON_NUM_THREADS` environment variable.
-2. **Copy** — a fixed worker pool (size `global.concurrency`, default `4`)
-   streams files in 1 MiB chunks, while a global token bucket enforces
-   `global.rate_limit_mbps`.
+---
 
 ## Quick Start
 
-1. Install Rust via [rustup](https://rustup.rs), then build:
+### 1. Generate an Offline X25519 Keypair
 
-   ```bash
-   cargo build --release
-   ```
-
-2. Locate your NAS shared folder's UNC path, e.g. `\\192.168.1.10\photo`.
-
-3. **Store the NAS credentials once**: open File Explorer, enter the UNC path,
-   sign in, and tick **"Remember my credentials"**. The credentials are saved to
-   Windows Credential Manager and reused automatically.
-
-4. Create `config.toml` from [`config.example.toml`](config.example.toml).
-
-5. Verify reachability:
-
-   ```bash
-   nov-nas-back check --config config.toml
-   ```
-
-6. Run the backup:
-
-   ```bash
-   nov-nas-back run --config config.toml
-   ```
-
-7. List snapshots and verify integrity:
-
-   ```bash
-   nov-nas-back list --config config.toml
-   nov-nas-back verify --config config.toml --all
-   ```
-
-## Installation
+Run `keygen` on a trusted machine or offline USB drive:
 
 ```bash
-cargo build --release
+nov-nas-back keygen --private-output /offline-usb/backup.key
+# Creates:
+#   /offline-usb/backup.key      (nvsec1:... — PRIVATE KEY: keep offline!)
+#   /offline-usb/backup.key.pub  (nvpub1:... — PUBLIC KEY: deploy to backup host)
 ```
 
-On Windows, build natively. To cross-compile from macOS/Linux:
+> [!CAUTION]
+> **Never leave the private key (`nvsec1:...`) on the backup machine or inside any backup destination directory.** Back up the private key offline (password manager / encrypted USB / paper backup). Losing the private key means encrypted backups can never be decrypted.
 
-```bash
-cargo build --release --target x86_64-pc-windows-msvc
-```
+### 2. Create `config.toml`
 
-## Usage
-
-```bash
-# Show top-level help
-nov-nas-back --help
-
-# Show help for a subcommand
-nov-nas-back run --help
-nov-nas-back verify --help
-```
-
-### Commands
-
-| Command   | Description |
-|-----------|-------------|
-| `run`     | Execute backups for all jobs, or a single job via `--job <name>`. |
-| `check`   | Validate config, source/destination reachability, and encryption public key availability. |
-| `verify`  | Verify snapshot integrity against its manifest (keyless by default); `--all` audits every snapshot, `--decrypt` verifies AEAD tags with the private key. |
-| `list`    | List all (or a single job's) snapshots with file counts and encryption status. |
-| `restore` | Restore a specific snapshot to a target directory (automatically decrypts encrypted snapshots using the offline private key). |
-| `keygen`  | Generate an X25519 keypair (`nvpub1:...` for the backup machine, `nvsec1:...` kept offline). |
-
-### `run` options
-
-| Option       | Default        | Description |
-|--------------|----------------|-------------|
-| `--config`   | `config.toml`  | Path to the TOML config file. |
-| `--job`      | *(all jobs)*   | Only run the job with this name. |
-
-### `verify` options
-
-| Option     | Default       | Description |
-|------------|---------------|-------------|
-| `--config` | `config.toml` | Path to the TOML config file. |
-| `--job`    | *(all jobs)*  | Only verify the job with this name. |
-| `--all`    | *(false)*     | Verify all snapshots; by default only the latest. |
-
-### `restore` options
-
-| Option       | Default       | Description |
-|--------------|---------------|-------------|
-| `--config`   | `config.toml` | Path to the TOML config file. |
-| `--job`      | *(required)*  | The job whose snapshot to restore. |
-| `--snapshot` | *(required)*  | Snapshot directory name (timestamp, e.g. `20261118-090000`). |
-| `--target`   | *(required)*  | Directory to restore into. |
-
-Examples:
-
-```bash
-# Back up all jobs
-nov-nas-back run --config config.toml
-
-# Back up a single job by name
-nov-nas-back run --config config.toml --job photo
-
-# List snapshots for a job
-nov-nas-back list --config config.toml --job photo
-
-# Verify the latest snapshot
-nov-nas-back verify --config config.toml --job photo
-
-# Verify every snapshot
-nov-nas-back verify --config config.toml --job photo --all
-
-# Restore a snapshot
-nov-nas-back restore --config config.toml \
-  --job photo --snapshot 20261118-090000 --target D:\restore\photo
-```
-
-Exit code is `0` on success and non-zero on failure.
-
-## Configuration
-
-See [`config.example.toml`](config.example.toml). Windows paths use single quotes
-to avoid TOML backslash escaping.
-
-### Reference
-
-| Field | Type | Default | Description |
-|-------|------|---------|-------------|
-| `global.concurrency` | integer | `4` | Number of concurrent file copies. |
-| `global.rate_limit_mbps` | number | `0` | Global bandwidth throttle in MB/s; `0` means unlimited. |
-| `global.log_dir` | string | `"logs"` | Directory for rolling log files. |
-| `global.keep_snapshots` | integer | `7` | Number of snapshots to keep; `0` disables pruning. |
-| `global.change_rate_threshold` | number | `0.3` | Change-rate gate threshold; `0` disables the gate. |
-| `global.min_changed_files` | integer | `100` | Absolute floor for the gate (avoids false positives on small directories). |
-| `global.verify` | string | `"sample"` | Content verification level: `size`, `sample`, or `full`. |
-| `global.encryption.enabled` | boolean | `false` | Default encryption toggle for all jobs. |
-| `global.encryption.public_key_file` | string | *(none)* | Path to a public key file (`nvpub1:...`); backup machine only needs the public key. |
-| `global.encryption.public_key_env` | string | *(none)* | Environment variable holding the public key (takes precedence over `public_key_file`). |
-| `jobs[].name` | string | *(required)* | Job name; used by `--job` and in logs. |
-| `jobs[].source` | string | *(required)* | UNC path of the NAS shared folder. |
-| `jobs[].dest` | string | *(required)* | Local destination directory. |
-| `jobs[].encrypt` | boolean | *(inherits global)* | Optional per-job encryption toggle. |
-| `jobs[].public_key_file` | string | *(inherits global)* | Optional per-job public key file override. |
-| `jobs[].public_key_env` | string | *(inherits global)* | Optional per-job public key environment variable override. |
-
-Example:
+Copy [`config.example.toml`](config.example.toml) to `config.toml` and configure your NAS folders and **public key** only:
 
 ```toml
 [global]
-concurrency = 4            # concurrent file copies
-rate_limit_mbps = 20       # global throttle in MB/s; 0 = unlimited
+concurrency = 4
+rate_limit_mbps = 20          # Global bandwidth cap in MB/s; 0 = unlimited
 log_dir = "logs"
-keep_snapshots = 7         # snapshots to keep; 0 = never prune
-change_rate_threshold = 0.3  # abort if >30% of existing files changed
-min_changed_files = 100    # gate floor (absolute)
-verify = "sample"          # size | sample | full
+keep_snapshots = 7            # Snapshots to retain; 0 = never prune
+change_rate_threshold = 0.3   # Abort if >30% of existing files changed
+min_changed_files = 100
+verify = "sample"             # size | sample | full
+
+[global.encryption]
+enabled = true
+public_key_file = 'C:\ProgramData\nov-nas-back\backup.pub'
+# Or use an environment variable (takes precedence over public_key_file):
+# public_key_env = "NOV_NAS_BACK_PUBLIC_KEY"
 
 [[jobs]]
 name = "photo"
-source = '\\192.168.1.10\photo\2025'   # NAS shared folder (UNC)
-dest   = 'D:\backup\photo'             # local destination
+source = '\\192.168.1.10\photo'
+dest   = 'D:\backup\photo'
+
+[[jobs]]
+name = "finance"
+source = '\\192.168.1.10\finance'
+dest   = 'D:\backup\finance'
+# Optional: isolate sensitive folders with their own public key
+# public_key_file = 'C:\ProgramData\nov-nas-back\finance.pub'
+
+[[jobs]]
+name = "movies"
+source = '\\192.168.1.10\movies'
+dest   = 'D:\backup\movies'
+encrypt = false               # Disable encryption for specific folders
 ```
 
-> Windows paths must be wrapped in single quotes in TOML to avoid backslash escaping.
+> On Windows, wrap paths in single quotes (`'...'`) in TOML to avoid backslash escaping.
 
-## Logging
-
-Logs are written to both the console (stderr) and a daily rolling file
-(`<log_dir>/nov-nas-back.2026-11-17.log` by default, where `<log_dir>` is
-`global.log_dir`). Set the `RUST_LOG` environment variable to control verbosity:
+### 3. Preflight Check & Run Backup
 
 ```bash
-RUST_LOG=debug nov-nas-back run --config config.toml
+# Verify NAS reachability, destination writability, and public key validity
+nov-nas-back check --config config.toml
+
+# Run all configured backup jobs (or add --job photo for a single job)
+nov-nas-back run --config config.toml
 ```
 
-## Windows Task Scheduler
+### 4. Inspect Snapshots, Verify & Restore
 
-1. Open Task Scheduler (`Win + R` → `taskschd.msc`).
-2. Create a task whose action is **Start a program**, pointing to `nov-nas-back.exe`
-   with arguments `run --config "C:\path\to\config.toml"`.
-3. Set **Start in** to the directory containing `nov-nas-back.exe`.
-4. Configure a trigger (e.g. daily) and enable **Run whether user is logged on or not**
-   for unattended execution.
+```bash
+# List snapshots with file counts and encryption status (no key required)
+nov-nas-back list --config config.toml
 
-> When using "Run whether user is logged on or not", make sure the NAS share
-> credentials are saved under **Control Panel → Credential Manager → Windows
-> Credentials** so the SMB authentication works non-interactively.
+# Verify on-disk ciphertext hashes against manifests (no private key required)
+nov-nas-back verify --config config.toml --all
 
-## Troubleshooting
+# Deep AEAD authentication tag verification (requires offline private key)
+nov-nas-back verify --config config.toml --all --decrypt \
+  --private-key-file /offline-usb/backup.key
 
-| Symptom | Likely cause & fix |
-|---------|--------------------|
-| `check` reports the source is unreachable | NAS is offline, the UNC path is wrong, or the network is unreachable. Verify `ping` and the path, then re-run `check`. |
-| `Access denied` when reading the share | The NAS credentials are missing or expired in Windows Credential Manager. Re-open `\\nas\share` in File Explorer and tick "Remember my credentials". |
-| `job not found` error | The `--job` value does not match any `jobs[].name` in the config. Check spelling. |
-| `RansomwareSuspected` error on run | A large fraction of existing files changed — possibly ransomware encryption. Investigate the source, then lower `change_rate_threshold` or set it to `0` to override only after confirming it is safe. |
-| `verify` reports mismatches | Files in the snapshot were modified after backup (e.g. tampered/encrypted). Restore from an earlier snapshot if needed. |
-| `.novtmp-*` files appear in the destination | Leftover temporary files from an interrupted run; they are overwritten on the next run and can be deleted manually. |
-| Want to confirm throttling works | Run with `RUST_LOG=debug` and observe the transfer rate, or monitor network throughput. |
-
-## Project layout
-
+# Restore a snapshot to a target directory (automatically decrypts encrypted snapshots)
+nov-nas-back restore --config config.toml \
+  --job photo --snapshot 20261210-020000 --target D:\restore\photo \
+  --private-key-file /offline-usb/backup.key
 ```
-src/
-  main.rs          # CLI entry point: parse args, load config, init logging, dispatch
-  cli.rs           # clap command definitions (run / check / verify / list / restore)
-  check.rs         # job preflight (source reachable, dest writable)
-  config.rs        # TOML config loading and validation
-  error.rs         # domain error types (thiserror)
-  throttle.rs      # global token-bucket rate limiter
-  backup/
-    engine.rs      # bounded-concurrency orchestration, change-rate gate, manifest generation
-    differ.rs      # size + mtime change detection + content hashing
-    copier.rs      # chunked streaming copy + hard-link fallback
-    snapshot.rs    # snapshot directory management (prepare / prune / list / find)
-    manifest.rs    # integrity manifest read/write + verify
-    restore.rs     # restore a snapshot to a target directory
-    verify.rs      # snapshot verification orchestration
-tests/             # integration tests (backup / check / verify / list / restore)
+
+---
+
+## Asymmetric Public-Key Encryption
+
+```text
+               nov-nas-back keygen (Offline)
+              /                             \
+   Public Key (nvpub1:...)         Private Key (nvsec1:...)
+             |                                |
+   [Backup Host (Unattended)]      [Offline Vault / USB]
+   check / run / list / verify      restore / verify --decrypt
+   (One-way encrypt ONLY)           (Decrypts NVENC2 streams)
 ```
+
+- **Prefix Guard**: Configuring a private key (`nvsec1:`) in a public-key slot—or passing a public key (`nvpub1:`) to `restore`—is rejected immediately.
+- **Per-File Ephemeral ECDH**: Every newly copied/changed file uses a fresh ephemeral X25519 keypair + 64 KiB XChaCha20-Poly1305 STREAM frames with header AAD and a `FINAL` frame flag preventing truncation or chunk reordering.
+- **Key Fingerprint Lock**: Each snapshot records the public key fingerprint in `manifest.json`; accidentally rotating to a different keypair is caught before mixing ciphertexts.
+
+---
+
+## Ransomware Protection
+
+1. **P0 · Atomic Versioned Snapshots** — Backups stage into `.in-progress-<timestamp>` and atomically commit on full success; failed runs never overwrite or prune previous snapshots.
+2. **P1 · Change-Rate Gate** — Before copying begins, if the fraction of *existing* files modified exceeds `change_rate_threshold` (with at least `min_changed_files`), the run aborts with `RansomwareSuspected`.
+3. **P2 · Content Verification** — `verify = "sample"` (head/tail 4 KiB Keyed BLAKE3) or `"full"` catches ransomware that modifies file contents while forging size and `mtime`—without decrypting local ciphertexts.
+4. **P3 · Integrity Manifest & AEAD Audit** — Every snapshot writes an atomic `manifest.json`; `verify` checks hashes in parallel and `--decrypt` validates every chunk's AEAD tag in a single I/O pass.
+
+---
+
+## Platform Setup
+
+| Platform | NAS Source Path | Recommended Dest FS (for Hard Links) | Automation |
+| :--- | :--- | :--- | :--- |
+| **Windows** | Native UNC (`'\\192.168.1.10\share'`) with Windows Credential Manager | **NTFS** | Windows Task Scheduler (`taskschd.msc`) |
+| **macOS** | Mounted SMB path (`'/Volumes/share'`) via Finder `⌘+K` or `mount_smbfs` | **APFS** / HFS+ | `launchd` / `cron` |
+| **Linux** | Mounted CIFS/NFS path (`'/mnt/nas/share'`) via `mount -t cifs` | **ext4** / XFS / Btrfs | `systemd` timer / `cron` |
+
+> If the destination drive uses **exFAT/FAT32** (which does not support hard links), `nov-nas-back` automatically falls back to streaming copies without failing, though cross-snapshot deduplication will not apply.
+
+---
+
+## CLI Command Reference
+
+| Command | Key Required | Description |
+| :--- | :--- | :--- |
+| `keygen` | None | Generate an X25519 keypair (`--private-output`, `--public-output`, `--force`, or stdout env format). |
+| `check` | Public key (encrypted jobs) | Validate config, source reachability, destination writability, and public key / fingerprint. |
+| `run` | Public key (encrypted jobs) | Execute incremental backup for all jobs or a single `--job <name>`. |
+| `list` | None | List snapshots, file counts, and encryption status. |
+| `verify` | None (`--decrypt` needs private key) | Parallel integrity check (`--all`, `--job`, `--decrypt`, `--private-key-file`, `--private-key-env`). |
+| `restore` | Private key (encrypted snapshots) | Parallel restore with decryption, length verification, and `mtime` restoration. |
+
+Exit code is `0` on success and non-zero on failure. Set `RUST_LOG=debug` for detailed per-file logs and `RAYON_NUM_THREADS` to tune parallel scan/verify/restore concurrency.
+
+---
+
+## Configuration Reference
+
+| Field | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `global.concurrency` | integer | `4` | Concurrent copy/encrypt workers (`>= 1`). |
+| `global.rate_limit_mbps` | number | `0` | Global rate limit in MB/s (`0` = unlimited). |
+| `global.log_dir` | string | `"logs"` | Daily rolling log output directory. |
+| `global.keep_snapshots` | integer | `7` | Retained snapshots (`0` = keep all). |
+| `global.change_rate_threshold` | number | `0.3` | Ransomware gate threshold (`[0.0, 1.0]`, `0` disables). |
+| `global.min_changed_files` | integer | `100` | Absolute modified-file floor for the gate. |
+| `global.verify` | string | `"sample"` | Content check level: `size`, `sample`, or `full`. |
+| `global.encryption.enabled` | boolean | `false` | Global default encryption toggle. |
+| `global.encryption.public_key_file` | string | *(none)* | Path to public key file (`nvpub1:...`). |
+| `global.encryption.public_key_env` | string | *(none)* | Env var holding public key (overrides `public_key_file`). |
+| `jobs[].name` | string | *(required)* | Unique job name. |
+| `jobs[].source` | string | *(required)* | NAS shared folder path. |
+| `jobs[].dest` | string | *(required)* | Local backup destination (must not overlap across jobs). |
+| `jobs[].encrypt` | boolean | *(inherits)* | Per-job encryption toggle override. |
+| `jobs[].public_key_file` / `public_key_env` | string | *(inherits)* | Per-job public key source override. |
+
+---
+
+## Documentation & Support
+
+- **Full Illustrated User Manual**: Open [`docs/manual.html`](docs/manual.html) locally in any browser (offline single-file HTML with architecture diagrams, platform tabs, and troubleshooting).
+- **Issues & Feedback**: Please report bugs or feature requests via [GitHub Issues](https://github.com/wfirooooooo/nov-nas-back/issues).
 
 ## License
 
-Licensed under the [MIT License](LICENSE).
+Documentation and distribution assets are provided under the [MIT License](LICENSE).
