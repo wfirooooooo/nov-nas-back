@@ -1,0 +1,1320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>nov-nas-back User Manual — Encrypted Offline Incremental Backup for Synology NAS</title>
+  <style>
+    :root {
+      --bg: #f6f8fc;
+      --surface: #ffffff;
+      --surface-soft: #f0f4fa;
+      --border: #dfe6f2;
+      --text: #1b2434;
+      --text-muted: #55627a;
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --accent: #0f766e;
+      --accent-soft: #f0fdfa;
+      --warn: #b45309;
+      --warn-soft: #fffbeb;
+      --danger: #b91c1c;
+      --danger-soft: #fef2f2;
+      --code-bg: #0f172a;
+      --code-text: #e2e8f0;
+      --shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.75;
+      font-size: 15.5px;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 260px minmax(0, 1fr);
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 24px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 6px 8px;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #2563eb, #0f766e);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 16px;
+      flex-shrink: 0;
+      box-shadow: 0 6px 14px rgba(37, 99, 235, 0.25);
+    }
+
+    .brand h1 { margin: 0; font-size: 17px; line-height: 1.2; }
+    .brand span { display: block; font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+
+    .lang-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding: 4px;
+      border-radius: 10px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+    }
+
+    .lang-switch a {
+      text-align: center;
+      text-decoration: none;
+      padding: 6px 8px;
+      border-radius: 7px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      transition: all 0.15s ease;
+    }
+
+    .lang-switch a.current {
+      background: var(--surface);
+      color: var(--primary);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
+
+    .lang-switch a:hover:not(.current) { color: var(--text); }
+
+    .nav-group-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      padding: 0 10px;
+      margin: 8px 0 4px;
+    }
+
+    .nav {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .nav a {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      text-decoration: none;
+      color: var(--text-muted);
+      font-size: 13.8px;
+      font-weight: 500;
+      transition: all 0.16s ease;
+    }
+
+    .nav a:hover { background: var(--surface-soft); color: var(--text); }
+    .nav a.active { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+
+    .sidebar-foot {
+      margin-top: auto;
+      padding: 12px;
+      border-radius: 10px;
+      background: var(--surface-soft);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Main wide showcase container */
+    .main {
+      max-width: 1480px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 36px 48px 88px;
+    }
+
+    .hero {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 58%, #0f766e 100%);
+      color: #fff;
+      border-radius: 22px;
+      padding: 44px 52px;
+      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.16);
+      position: relative;
+      overflow: hidden;
+      margin-bottom: 30px;
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      right: -80px;
+      top: -80px;
+      width: 280px;
+      height: 280px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255,255,255,0.16), transparent 70%);
+      pointer-events: none;
+    }
+
+    .hero-badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #f8fafc;
+    }
+
+    .hero h2 { margin: 0 0 12px; font-size: 36px; line-height: 1.22; letter-spacing: -0.02em; }
+    .hero p { margin: 0; max-width: 980px; color: rgba(241, 245, 249, 0.92); font-size: 16px; }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 14px;
+      text-decoration: none;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-primary { background: #ffffff; color: #1e3a8a; box-shadow: 0 6px 16px rgba(15, 23, 42, 0.2); }
+    .btn-ghost { background: rgba(255, 255, 255, 0.12); color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.28); }
+
+    section.card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 34px 40px;
+      margin-bottom: 28px;
+      box-shadow: var(--shadow);
+    }
+
+    section.card h2 {
+      margin: 0 0 8px;
+      font-size: 23px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--text);
+    }
+
+    .section-num {
+      display: inline-grid;
+      place-items: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-size: 14px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    .section-lead { margin: 0 0 20px; color: var(--text-muted); font-size: 14.8px; }
+    h3 { margin: 22px 0 10px; font-size: 16.5px; color: var(--text); }
+
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 18px;
+      margin-top: 18px;
+    }
+
+    .feature-item {
+      padding: 20px 22px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+    }
+
+    .feature-item .f-icon { font-size: 22px; margin-bottom: 6px; }
+    .feature-item h4 { margin: 0 0 6px; font-size: 15px; }
+    .feature-item p { margin: 0; font-size: 13.5px; color: var(--text-muted); }
+
+    .diagram-box {
+      margin: 20px 0 24px;
+      padding: 24px 28px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: #fbfdff;
+      overflow-x: auto;
+    }
+
+    .diagram-box svg {
+      display: block;
+      margin: 0 auto;
+      width: 100%;
+      max-width: 1240px;
+      height: auto;
+    }
+
+    .diagram-caption { text-align: center; font-size: 12.5px; color: var(--text-muted); margin-top: 10px; }
+
+    .callout {
+      padding: 14px 18px;
+      border-radius: 11px;
+      margin: 16px 0;
+      border-left: 4px solid var(--primary);
+      background: var(--primary-soft);
+      font-size: 14px;
+    }
+    .callout strong { display: inline-block; margin-bottom: 2px; }
+    .callout.tip { border-left-color: var(--accent); background: var(--accent-soft); }
+    .callout.warn { border-left-color: var(--warn); background: var(--warn-soft); }
+    .callout.danger { border-left-color: var(--danger); background: var(--danger-soft); }
+
+    .steps { display: flex; flex-direction: column; gap: 18px; margin: 16px 0; }
+    .step { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 16px; align-items: start; }
+    .step-badge {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      color: #fff;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+      box-shadow: 0 4px 10px rgba(37, 99, 235, 0.25);
+    }
+    .step-body h4 { margin: 4px 0 6px; font-size: 15.5px; }
+    .step-body p { margin: 0 0 8px; color: var(--text-muted); font-size: 14px; }
+
+    .code-wrap { position: relative; margin: 10px 0 14px; }
+
+    pre {
+      margin: 0;
+      padding: 18px 22px;
+      border-radius: 12px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+      font-size: 13.5px;
+      line-height: 1.65;
+    }
+
+    code { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; font-size: 0.9em; }
+    :not(pre) > code { background: #e9eff8; color: #1e3a8a; padding: 2px 6px; border-radius: 5px; }
+
+    .copy-btn {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(30, 41, 59, 0.85);
+      color: #cbd5e1;
+      border-radius: 7px;
+      padding: 4px 10px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .copy-btn:hover { background: #2563eb; color: #fff; border-color: #2563eb; }
+
+    .tabs { margin: 14px 0; }
+    .tab-bar {
+      display: inline-flex;
+      gap: 6px;
+      padding: 4px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 12px;
+    }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      padding: 7px 14px;
+      border-radius: 7px;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tab-btn.active { background: var(--surface); color: var(--primary); box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08); }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .table-wrap { overflow-x: auto; margin: 12px 0 18px; border: 1px solid var(--border); border-radius: 11px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--surface); }
+    th, td { text-align: left; padding: 12px 15px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { background: var(--surface-soft); font-weight: 700; color: var(--text); white-space: nowrap; }
+    tr:last-child td { border-bottom: none; }
+
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; }
+    .pill-blue { background: #dbeafe; color: #1d4ed8; }
+    .pill-green { background: #ccfbf1; color: #0f766e; }
+    .pill-amber { background: #fef3c7; color: #b45309; }
+    .pill-red { background: #fee2e2; color: #b91c1c; }
+
+    footer { text-align: center; color: var(--text-muted); font-size: 13px; margin-top: 32px; }
+
+    .mobile-header {
+      display: none;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .menu-btn {
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    @media (min-width: 1800px) {
+      .main { max-width: 1620px; padding: 40px 56px 96px; }
+    }
+
+    @media (max-width: 1200px) {
+      .main { padding: 28px 30px 72px; }
+      .feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+      .mobile-header { display: flex; }
+      .sidebar {
+        position: fixed;
+        left: 0;
+        top: 56px;
+        bottom: 0;
+        width: 260px;
+        z-index: 30;
+        transform: translateX(-100%);
+        transition: transform 0.2s ease;
+        box-shadow: 0 12px 30px rgba(0,0,0,0.18);
+      }
+      .sidebar.open { transform: translateX(0); }
+      .main { padding: 20px 16px 60px; }
+      .hero { padding: 26px 22px; }
+      .hero h2 { font-size: 24px; }
+      section.card { padding: 20px 18px; }
+    }
+
+    @media (max-width: 600px) {
+      .feature-grid { grid-template-columns: 1fr; }
+    }
+
+    @media print {
+      .sidebar, .mobile-header, .copy-btn, .hero-actions { display: none !important; }
+      .layout { display: block; }
+      .main { max-width: 100%; padding: 0; }
+      section.card { box-shadow: none; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="mobile-header">
+    <strong>nov-nas-back User Manual</strong>
+    <button class="menu-btn" onclick="document.querySelector('.sidebar').classList.toggle('open')">☰ Menu</button>
+  </div>
+
+  <div class="layout">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-icon">NB</div>
+        <div>
+          <h1>nov-nas-back</h1>
+          <span>Encrypted Offline Backup</span>
+        </div>
+      </div>
+
+      <div class="lang-switch" aria-label="Language switch">
+        <a href="manual.en.html" class="current">English</a>
+        <a href="manual.html">简体中文</a>
+      </div>
+
+      <div>
+        <div class="nav-group-title">Core Architecture</div>
+        <ul class="nav">
+          <li><a href="#overview" class="active">1. Features &amp; Data Flow</a></li>
+          <li><a href="#encryption">2. Asymmetric Encryption</a></li>
+          <li><a href="#dedup">3. Hard-Link Deduplication</a></li>
+          <li><a href="#ransomware">4. Ransomware Defense</a></li>
+        </ul>
+
+        <div class="nav-group-title">Deployment &amp; Usage</div>
+        <ul class="nav">
+          <li><a href="#quickstart">5. 5-Minute Quick Start</a></li>
+          <li><a href="#platforms">6. Platform Guides</a></li>
+          <li><a href="#config">7. Config Reference</a></li>
+          <li><a href="#commands">8. CLI Reference</a></li>
+        </ul>
+
+        <div class="nav-group-title">Operations</div>
+        <ul class="nav">
+          <li><a href="#restore-verify">9. Verification &amp; Restore</a></li>
+          <li><a href="#troubleshooting">10. Troubleshooting</a></li>
+        </ul>
+      </div>
+
+      <div class="sidebar-foot">
+        <div><strong>Version</strong>: v0.2.0 (NVENC2)</div>
+        <div><strong>Platforms</strong>: Windows · macOS · Linux</div>
+        <div><strong>License</strong>: MIT (Docs)</div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main">
+      <!-- Hero -->
+      <header class="hero">
+        <div class="hero-badges">
+          <span class="badge">Standalone Binary</span>
+          <span class="badge">X25519 + XChaCha20-Poly1305</span>
+          <span class="badge">Zero Duplicate Storage</span>
+          <span class="badge">Windows · macOS · Linux</span>
+        </div>
+        <h2>nov-nas-back User Manual</h2>
+        <p>
+          A lightweight, high-performance offline incremental backup tool for Synology NAS shared folders. Designed with <strong>asymmetric public-key encryption</strong> (backup hosts hold only the public key and cannot decrypt historical backups), <strong>atomic hard-link snapshots</strong>, and <strong>four-layer ransomware defense</strong>.
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#quickstart">5-Minute Quick Start</a>
+          <a class="btn btn-ghost" href="#config">Configuration Reference</a>
+          <a class="btn btn-ghost" href="manual.html">切换到简体中文</a>
+        </div>
+      </header>
+
+      <!-- 1. Overview -->
+      <section class="card" id="overview">
+        <h2><span class="section-num">1</span>Features &amp; End-to-End Architecture</h2>
+        <p class="section-lead">How nov-nas-back incrementally encrypts multiple NAS folders to local disk with bounded memory, global throttling, and atomic snapshot commits.</p>
+
+        <div class="diagram-box">
+          <svg viewBox="0 0 900 320" width="900" height="320" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="End-to-end architecture and data flow">
+            <defs>
+              <linearGradient id="gNas" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#eff6ff"/>
+                <stop offset="100%" stop-color="#dbeafe"/>
+              </linearGradient>
+              <linearGradient id="gHost" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#f0fdfa"/>
+                <stop offset="100%" stop-color="#ccfbf1"/>
+              </linearGradient>
+              <linearGradient id="gDisk" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#f8fafc"/>
+                <stop offset="100%" stop-color="#e2e8f0"/>
+              </linearGradient>
+              <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+              </marker>
+              <marker id="arrowTeal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f766e"/>
+              </marker>
+            </defs>
+
+            <!-- NAS Box -->
+            <rect x="18" y="34" width="195" height="225" rx="14" fill="url(#gNas)" stroke="#93c5fd" stroke-width="1.6"/>
+            <text x="115" y="64" text-anchor="middle" font-size="15" font-weight="700" fill="#1e3a8a">Synology NAS</text>
+            <text x="115" y="84" text-anchor="middle" font-size="11.5" fill="#475569">SMB / UNC / Local Mount</text>
+            <rect x="36" y="102" width="159" height="40" rx="8" fill="#ffffff" stroke="#bfdbfe"/>
+            <text x="115" y="120" text-anchor="middle" font-size="12" font-weight="600" fill="#1e293b">📁 photo (encrypted)</text>
+            <text x="115" y="135" text-anchor="middle" font-size="10.5" fill="#64748b">\\nas\photo</text>
+            <rect x="36" y="152" width="159" height="40" rx="8" fill="#ffffff" stroke="#bfdbfe"/>
+            <text x="115" y="170" text-anchor="middle" font-size="12" font-weight="600" fill="#1e293b">📁 docs (encrypted)</text>
+            <text x="115" y="185" text-anchor="middle" font-size="10.5" fill="#64748b">\\nas\documents</text>
+            <rect x="36" y="202" width="159" height="40" rx="8" fill="#ffffff" stroke="#bfdbfe"/>
+            <text x="115" y="220" text-anchor="middle" font-size="12" font-weight="600" fill="#1e293b">📁 media (optional off)</text>
+            <text x="115" y="235" text-anchor="middle" font-size="10.5" fill="#64748b">\\nas\movies</text>
+
+            <line x1="213" y1="146" x2="266" y2="146" stroke="#2563eb" stroke-width="2.2" marker-end="url(#arrow)"/>
+            <text x="239" y="136" text-anchor="middle" font-size="10.5" font-weight="600" fill="#2563eb">Read-only</text>
+
+            <!-- Engine Box -->
+            <rect x="272" y="20" width="335" height="275" rx="14" fill="url(#gHost)" stroke="#5eead4" stroke-width="1.6"/>
+            <text x="440" y="48" text-anchor="middle" font-size="15" font-weight="700" fill="#134e4a">Backup Host (nov-nas-back)</text>
+            <rect x="292" y="60" width="295" height="32" rx="8" fill="#fef3c7" stroke="#f59e0b"/>
+            <text x="440" y="80" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">🔑 Public Key Only nvpub1:... (Cannot Decrypt)</text>
+
+            <rect x="292" y="104" width="295" height="44" rx="8" fill="#ffffff" stroke="#99f6e4"/>
+            <text x="440" y="123" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">① Parallel Scan + Keyless Manifest Diff</text>
+            <text x="440" y="140" text-anchor="middle" font-size="10.8" fill="#475569">Reuses WalkDir metadata · Change-rate gate</text>
+
+            <rect x="292" y="160" width="142" height="58" rx="8" fill="#ecfdf5" stroke="#34d399"/>
+            <text x="363" y="182" text-anchor="middle" font-size="12" font-weight="700" fill="#065f46">Unchanged Files</text>
+            <text x="363" y="199" text-anchor="middle" font-size="11" fill="#047857">Hard-link reuse</text>
+            <text x="363" y="213" text-anchor="middle" font-size="10.2" fill="#047857">0 encrypt · 0 copy</text>
+
+            <rect x="445" y="160" width="142" height="58" rx="8" fill="#eff6ff" stroke="#60a5fa"/>
+            <text x="516" y="182" text-anchor="middle" font-size="12" font-weight="700" fill="#1e40af">New / Changed</text>
+            <text x="516" y="199" text-anchor="middle" font-size="11" fill="#1d4ed8">Throttled stream</text>
+            <text x="516" y="213" text-anchor="middle" font-size="10.2" fill="#1d4ed8">In-place AEAD</text>
+
+            <rect x="292" y="230" width="295" height="48" rx="8" fill="#ffffff" stroke="#99f6e4"/>
+            <text x="440" y="250" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">② Atomic manifest.json → Atomic Commit</text>
+            <text x="440" y="267" text-anchor="middle" font-size="10.8" fill="#475569">.in-progress-&lt;ts&gt; renamed only on 100% success</text>
+
+            <line x1="607" y1="146" x2="658" y2="146" stroke="#0f766e" stroke-width="2.2" marker-end="url(#arrowTeal)"/>
+
+            <!-- Local Disk Box -->
+            <rect x="664" y="34" width="218" height="225" rx="14" fill="url(#gDisk)" stroke="#94a3b8" stroke-width="1.6"/>
+            <text x="773" y="64" text-anchor="middle" font-size="15" font-weight="700" fill="#0f172a">Local Backup Drive</text>
+            <text x="773" y="84" text-anchor="middle" font-size="11" fill="#475569">dest/.snapshots/</text>
+            <rect x="682" y="98" width="182" height="46" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+            <text x="773" y="117" text-anchor="middle" font-size="12" font-weight="700" fill="#1e293b">20261209-020000/</text>
+            <text x="773" y="134" text-anchor="middle" font-size="10.5" fill="#64748b">NVENC2 cipher + manifest</text>
+            <rect x="682" y="152" width="182" height="46" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+            <text x="773" y="171" text-anchor="middle" font-size="12" font-weight="700" fill="#1d4ed8">20261210-020000/ (latest)</text>
+            <text x="773" y="188" text-anchor="middle" font-size="10.5" fill="#475569">Hard-linked + new cipher</text>
+            <rect x="682" y="206" width="182" height="38" rx="8" fill="#f1f5f9" stroke="#cbd5e1" stroke-dasharray="4 3"/>
+            <text x="773" y="229" text-anchor="middle" font-size="11" fill="#475569">Auto-pruned to keep N</text>
+          </svg>
+          <div class="diagram-caption">Figure 1: Multi-job encrypted incremental backup pipeline with atomic snapshot commit</div>
+        </div>
+
+        <div class="feature-grid">
+          <div class="feature-item">
+            <div class="f-icon">🔐</div>
+            <h4>One-Way Public-Key Crypto</h4>
+            <p>Deploy only <code>nvpub1:</code> on the backup host; keep <code>nvsec1:</code> completely offline so a compromised host cannot decrypt history.</p>
+          </div>
+          <div class="feature-item">
+            <div class="f-icon">🔗</div>
+            <h4>Zero Duplicate Storage</h4>
+            <p>Unchanged files are hard-linked directly from the previous snapshot without decrypting—retain weeks of history at near-zero disk cost.</p>
+          </div>
+          <div class="feature-item">
+            <div class="f-icon">🛡️</div>
+            <h4>4-Layer Ransomware Defense</h4>
+            <p>Immutable snapshots, change-rate gate, Keyed BLAKE3 content verification (forged mtime detection), and manifest + AEAD auditing.</p>
+          </div>
+          <div class="feature-item">
+            <div class="f-icon">⚡</div>
+            <h4>Multi-Core &amp; Bounded RAM</h4>
+            <p>Parallel scan, verify, and restore; zero-allocation 64 KiB in-place AEAD streaming; smooth reservation-based global throttling.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Asymmetric Encryption -->
+      <section class="card" id="encryption">
+        <h2><span class="section-num">2</span>Asymmetric Public-Key Security Model</h2>
+        <p class="section-lead">Run unattended 24/7 backups without risking key exposure by physically separating encryption capability from decryption capability.</p>
+
+        <div class="diagram-box">
+          <svg viewBox="0 0 900 265" width="900" height="265" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Asymmetric keypair separation model">
+            <defs>
+              <marker id="arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+              </marker>
+            </defs>
+
+            <rect x="20" y="70" width="210" height="125" rx="14" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.6"/>
+            <text x="125" y="100" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1e3a8a">Step 1 · Offline Keygen</text>
+            <text x="125" y="122" text-anchor="middle" font-size="12" fill="#334155">nov-nas-back keygen</text>
+            <rect x="38" y="138" width="174" height="22" rx="5" fill="#dcfce7"/>
+            <text x="125" y="153" text-anchor="middle" font-size="11" font-weight="600" fill="#166534">Public: nvpub1:&lt;64 hex&gt;</text>
+            <rect x="38" y="165" width="174" height="22" rx="5" fill="#fee2e2"/>
+            <text x="125" y="180" text-anchor="middle" font-size="11" font-weight="600" fill="#991b1b">Private: nvsec1:&lt;64 hex&gt;</text>
+
+            <path d="M 230 112 L 295 66" stroke="#16a34a" stroke-width="2" fill="none" marker-end="url(#arr2)"/>
+            <rect x="302" y="18" width="275" height="102" rx="12" fill="#f0fdf4" stroke="#22c55e" stroke-width="1.6"/>
+            <text x="440" y="43" text-anchor="middle" font-size="13.5" font-weight="700" fill="#166534">🟢 Backup Host (Online)</text>
+            <text x="440" y="64" text-anchor="middle" font-size="11.8" fill="#334155">Public key nvpub1: only (file or env)</text>
+            <text x="440" y="84" text-anchor="middle" font-size="11.5" fill="#475569">Runs: check · run · list · verify</text>
+            <text x="440" y="104" text-anchor="middle" font-size="11" font-weight="700" fill="#15803d">✗ Cannot decrypt any ciphertext</text>
+
+            <path d="M 230 155 L 295 198" stroke="#dc2626" stroke-width="2" fill="none" marker-end="url(#arr2)"/>
+            <rect x="302" y="145" width="275" height="102" rx="12" fill="#fef2f2" stroke="#ef4444" stroke-width="1.6"/>
+            <text x="440" y="170" text-anchor="middle" font-size="13.5" font-weight="700" fill="#991b1b">🔴 Offline Vault (USB / Password Mgr)</text>
+            <text x="440" y="191" text-anchor="middle" font-size="11.8" fill="#334155">Private key nvsec1: (0600 on Unix)</text>
+            <text x="440" y="211" text-anchor="middle" font-size="11.5" fill="#475569">Used only for: restore · verify --decrypt</text>
+            <text x="440" y="231" text-anchor="middle" font-size="11" font-weight="700" fill="#b91c1c">⚠ Never store on backup host or dest</text>
+
+            <path d="M 577 69 L 625 105" stroke="#475569" stroke-width="1.8" fill="none" marker-end="url(#arr2)"/>
+            <path d="M 577 196 L 625 162" stroke="#475569" stroke-width="1.8" fill="none" marker-end="url(#arr2)"/>
+            <rect x="632" y="54" width="248" height="158" rx="14" fill="#0f172a" stroke="#334155" stroke-width="1.6"/>
+            <text x="756" y="82" text-anchor="middle" font-size="13.5" font-weight="700" fill="#f8fafc">NVENC2 Ciphertext Format</text>
+            <rect x="648" y="96" width="216" height="44" rx="7" fill="#1e293b" stroke="#38bdf8"/>
+            <text x="756" y="114" text-anchor="middle" font-size="11" font-weight="700" fill="#38bdf8">64-Byte Fixed Header (AAD)</text>
+            <text x="756" y="131" text-anchor="middle" font-size="9.8" fill="#cbd5e1">NVENC2 | Alg=2 | 64KiB | EphPub | Nonce</text>
+            <rect x="648" y="148" width="216" height="50" rx="7" fill="#1e293b" stroke="#34d399"/>
+            <text x="756" y="167" text-anchor="middle" font-size="11" font-weight="700" fill="#34d399">STREAM BE32 Authenticated Frames</text>
+            <text x="756" y="185" text-anchor="middle" font-size="9.8" fill="#cbd5e1">Chunk 0..N (+16B Tag) + FINAL flag</text>
+          </svg>
+          <div class="diagram-caption">Figure 2: X25519 keypair separation and NVENC2 streaming ciphertext layout</div>
+        </div>
+
+        <div class="callout warn">
+          <strong>Built-in Safety Guards:</strong>
+          <ul>
+            <li>Placing a private key (<code>nvsec1:...</code>) into <code>public_key_file</code> or <code>public_key_env</code> is <strong>rejected immediately</strong> so a private key is never accidentally deployed to a backup host.</li>
+            <li>Rotating to a different keypair on an existing encrypted job is caught via <code>key_fingerprint</code> comparison in both <code>check</code> and <code>run</code> before any mixed ciphertexts are written.</li>
+            <li>Config validation forbids placing <code>private_key_file</code> inside any job's destination directory <code>dest</code>.</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- 3. Deduplication -->
+      <section class="card" id="dedup">
+        <h2><span class="section-num">3</span>Hard-Link Deduplication &amp; Keyless Incremental Diff</h2>
+        <p class="section-lead">How subsequent encrypted syncs achieve zero re-encryption and zero duplicate storage without ever decrypting local files.</p>
+
+        <div class="diagram-box">
+          <svg viewBox="0 0 900 250" width="900" height="250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Hard-link snapshot deduplication diagram">
+            <rect x="24" y="20" width="230" height="115" rx="12" fill="#eff6ff" stroke="#60a5fa" stroke-width="1.6"/>
+            <text x="139" y="44" text-anchor="middle" font-size="13" font-weight="700" fill="#1e3a8a">Snapshot 1: 20261209-020000</text>
+            <rect x="42" y="56" width="194" height="28" rx="6" fill="#fff" stroke="#93c5fd"/>
+            <text x="139" y="74" text-anchor="middle" font-size="11.5" fill="#1e293b">a.jpg (cipher · first run)</text>
+            <rect x="42" y="92" width="194" height="28" rx="6" fill="#fff" stroke="#93c5fd"/>
+            <text x="139" y="110" text-anchor="middle" font-size="11.5" fill="#1e293b">b.pdf (cipher · first run)</text>
+
+            <rect x="334" y="20" width="235" height="115" rx="12" fill="#f0fdfa" stroke="#2dd4bf" stroke-width="1.6"/>
+            <text x="451" y="44" text-anchor="middle" font-size="13" font-weight="700" fill="#134e4a">Snapshot 2: 20261210-020000</text>
+            <rect x="352" y="56" width="199" height="28" rx="6" fill="#dcfce7" stroke="#22c55e"/>
+            <text x="451" y="74" text-anchor="middle" font-size="11.5" font-weight="600" fill="#166534">a.jpg (unchanged → hard link)</text>
+            <rect x="352" y="92" width="199" height="28" rx="6" fill="#fef3c7" stroke="#f59e0b"/>
+            <text x="451" y="110" text-anchor="middle" font-size="11.5" font-weight="600" fill="#92400e">b.pdf (changed → new cipher)</text>
+
+            <rect x="612" y="20" width="265" height="115" rx="12" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+            <text x="744" y="44" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">v2 manifest.json Comparison</text>
+            <text x="628" y="68" font-size="11.5" fill="#334155">• plain_size + mtime (2s tolerance)</text>
+            <text x="628" y="88" font-size="11.5" fill="#334155">• plain_sample_hash (head/tail 4KiB)</text>
+            <text x="628" y="108" font-size="11.5" fill="#334155">• plain_hash (Keyed BLAKE3)</text>
+            <text x="628" y="126" font-size="11" font-weight="700" fill="#2563eb">→ Exact diff with zero local decryption</text>
+
+            <rect x="92" y="182" width="160" height="48" rx="10" fill="#1e293b"/>
+            <text x="172" y="203" text-anchor="middle" font-size="11.5" font-weight="700" fill="#34d399">Inode #101 (a.jpg cipher)</text>
+            <text x="172" y="220" text-anchor="middle" font-size="10.5" fill="#cbd5e1">nlink = 2 (1x disk space)</text>
+
+            <rect x="292" y="182" width="155" height="48" rx="10" fill="#1e293b"/>
+            <text x="369" y="203" text-anchor="middle" font-size="11.5" font-weight="700" fill="#93c5fd">Inode #102 (b.pdf v1)</text>
+            <text x="369" y="220" text-anchor="middle" font-size="10.5" fill="#cbd5e1">Snapshot 1 rollback</text>
+
+            <rect x="486" y="182" width="155" height="48" rx="10" fill="#1e293b"/>
+            <text x="563" y="203" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fbbf24">Inode #205 (b.pdf v2)</text>
+            <text x="563" y="220" text-anchor="middle" font-size="10.5" fill="#cbd5e1">Snapshot 2 only</text>
+
+            <path d="M 105 84 L 155 182" stroke="#22c55e" stroke-width="2" fill="none"/>
+            <path d="M 380 84 L 195 182" stroke="#22c55e" stroke-width="2" stroke-dasharray="5 3" fill="none"/>
+            <path d="M 185 120 L 350 182" stroke="#60a5fa" stroke-width="2" fill="none"/>
+            <path d="M 480 120 L 555 182" stroke="#f59e0b" stroke-width="2" fill="none"/>
+          </svg>
+          <div class="diagram-caption">Figure 3: Hard-linked ciphertexts share the same physical disk blocks; pruning old snapshots only decrements link counts</div>
+        </div>
+
+        <div class="callout tip">
+          <strong>Filesystem Note:</strong> Hard-link deduplication requires a filesystem supporting hard links on <code>dest</code>: <strong>NTFS</strong> on Windows, <strong>APFS / HFS+</strong> on macOS, or <strong>ext4 / XFS / Btrfs</strong> on Linux. Drives formatted as exFAT/FAT32 automatically fall back to normal copies without failing, but will not deduplicate across snapshots.
+        </div>
+      </section>
+
+      <!-- 4. Ransomware -->
+      <section class="card" id="ransomware">
+        <h2><span class="section-num">4</span>Four-Layer Ransomware Defense</h2>
+        <p class="section-lead">Prevents NAS ransomware encryption from silently overwriting healthy offline backups on the next scheduled sync.</p>
+
+        <div class="diagram-box">
+          <svg viewBox="0 0 900 175" width="900" height="175" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Four-layer ransomware defense">
+            <rect x="16" y="24" width="202" height="128" rx="12" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.6"/>
+            <text x="117" y="50" text-anchor="middle" font-size="12" font-weight="800" fill="#1d4ed8">P0 · Atomic Snapshots</text>
+            <text x="117" y="75" text-anchor="middle" font-size="11.2" fill="#334155">New timestamped dir each run</text>
+            <text x="117" y="95" text-anchor="middle" font-size="11.2" fill="#334155">Never overwrites in place</text>
+            <text x="117" y="118" text-anchor="middle" font-size="10.8" fill="#475569">Failures never prune history</text>
+            <text x="117" y="137" text-anchor="middle" font-size="10.8" font-weight="700" fill="#1e40af">→ Instant clean rollback</text>
+
+            <rect x="238" y="24" width="202" height="128" rx="12" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.6"/>
+            <text x="339" y="50" text-anchor="middle" font-size="12" font-weight="800" fill="#b45309">P1 · Change-Rate Gate</text>
+            <text x="339" y="75" text-anchor="middle" font-size="11.2" fill="#334155">Counts modified existing files</text>
+            <text x="339" y="95" text-anchor="middle" font-size="11.2" fill="#334155">Default &gt;30% &amp; ≥100 files</text>
+            <text x="339" y="118" text-anchor="middle" font-size="10.8" fill="#475569">Aborts before copying starts</text>
+            <text x="339" y="137" text-anchor="middle" font-size="10.8" font-weight="700" fill="#92400e">→ Stops mass encryption</text>
+
+            <rect x="460" y="24" width="202" height="128" rx="12" fill="#f0fdfa" stroke="#14b8a6" stroke-width="1.6"/>
+            <text x="561" y="50" text-anchor="middle" font-size="12" font-weight="800" fill="#0f766e">P2 · Content Verification</text>
+            <text x="561" y="75" text-anchor="middle" font-size="11.2" fill="#334155">size / sample / full levels</text>
+            <text x="561" y="95" text-anchor="middle" font-size="11.2" fill="#334155">Head/tail 4KiB Keyed BLAKE3</text>
+            <text x="561" y="118" text-anchor="middle" font-size="10.8" fill="#475569">Catches forged size + mtime</text>
+            <text x="561" y="137" text-anchor="middle" font-size="10.8" font-weight="700" fill="#115e59">→ Detects stealth tampering</text>
+
+            <rect x="682" y="24" width="202" height="128" rx="12" fill="#fef2f2" stroke="#ef4444" stroke-width="1.6"/>
+            <text x="783" y="50" text-anchor="middle" font-size="12" font-weight="800" fill="#b91c1c">P3 · Manifest + AEAD</text>
+            <text x="783" y="75" text-anchor="middle" font-size="11.2" fill="#334155">Atomic manifest.json per snap</text>
+            <text x="783" y="95" text-anchor="middle" font-size="11.2" fill="#334155">Parallel ciphertext hash check</text>
+            <text x="783" y="118" text-anchor="middle" font-size="10.8" fill="#475569">Single-pass --decrypt AEAD</text>
+            <text x="783" y="137" text-anchor="middle" font-size="10.8" font-weight="700" fill="#991b1b">→ Catches bitrot &amp; tampering</text>
+          </svg>
+          <div class="diagram-caption">Figure 4: Defense-in-depth ransomware protection from pre-copy gating to post-backup auditing</div>
+        </div>
+      </section>
+
+      <!-- 5. Quick Start -->
+      <section class="card" id="quickstart">
+        <h2><span class="section-num">5</span>5-Minute Quick Start</h2>
+        <p class="section-lead">Go from release archive to your first multi-folder encrypted incremental backup in five steps.</p>
+
+        <div class="steps">
+          <div class="step">
+            <div class="step-badge">1</div>
+            <div class="step-body">
+              <h4>Download &amp; Verify Prebuilt Binary</h4>
+              <p>Grab the archive for Windows, macOS, or Linux from GitHub Releases and verify its checksum against <code>SHA256SUMS.txt</code>:</p>
+              <div class="code-wrap">
+                <button class="copy-btn">Copy</button>
+                <pre><code># macOS / Linux
+sha256sum -c SHA256SUMS.txt
+tar -xzf nov-nas-back-macos-aarch64.tar.gz
+
+# Windows (PowerShell)
+Get-FileHash .\nov-nas-back-windows-x86_64.zip -Algorithm SHA256</code></pre>
+              </div>
+            </div>
+          </div>
+
+          <div class="step">
+            <div class="step-badge">2</div>
+            <div class="step-body">
+              <h4>Generate an Offline X25519 Keypair</h4>
+              <p>Creates the private key (<code>0600</code> on Unix) and a matching <code>.pub</code> public key file:</p>
+              <div class="code-wrap">
+                <button class="copy-btn">Copy</button>
+                <pre><code># Option A: Key files (recommended)
+nov-nas-back keygen --private-output /offline-usb/backup.key
+# Generates:
+#   /offline-usb/backup.key      (nvsec1:... PRIVATE KEY — keep offline!)
+#   /offline-usb/backup.key.pub  (nvpub1:... PUBLIC KEY — copy to backup host)
+
+# Option B: Print environment variable format to stdout
+nov-nas-back keygen</code></pre>
+              </div>
+              <div class="callout danger">
+                <strong>Protect Your Private Key Offline:</strong> Copy only the <code>.pub</code> public key to your backup host. Remove the private key from the backup machine and store offline copies in a password manager / encrypted USB / paper vault. Losing the private key makes encrypted backups permanently unrecoverable.
+              </div>
+            </div>
+          </div>
+
+          <div class="step">
+            <div class="step-badge">3</div>
+            <div class="step-body">
+              <h4>Create <code>config.toml</code> (Multi-Folder &amp; Per-Job Encryption)</h4>
+              <p>Copy <code>config.example.toml</code> to <code>config.toml</code> and configure only the <strong>public key</strong> on your backup host:</p>
+              <div class="code-wrap">
+                <button class="copy-btn">Copy</button>
+                <pre><code>[global]
+concurrency = 4
+rate_limit_mbps = 20          # Global throttle in MB/s; 0 = unlimited
+log_dir = "logs"
+keep_snapshots = 7            # Retained snapshots; 0 = keep all
+change_rate_threshold = 0.3   # Abort if >30% of existing files changed
+min_changed_files = 100
+verify = "sample"             # size | sample | full
+
+[global.encryption]
+enabled = true
+public_key_file = '/etc/nov-nas-back/backup.pub'
+# Or use an environment variable (takes precedence when non-empty):
+# public_key_env = "NOV_NAS_BACK_PUBLIC_KEY"
+
+[[jobs]]
+name = "photo"
+source = '\\192.168.1.10\photo'
+dest   = 'D:\backup\photo'
+
+[[jobs]]
+name = "finance"
+source = '\\192.168.1.10\finance'
+dest   = 'D:\backup\finance'
+# Optional: isolate sensitive folders with a dedicated public key
+# public_key_file = '/etc/nov-nas-back/finance.pub'
+
+[[jobs]]
+name = "movies"
+source = '\\192.168.1.10\movies'
+dest   = 'D:\backup\movies'
+encrypt = false               # Opt out specific folders from encryption</code></pre>
+              </div>
+            </div>
+          </div>
+
+          <div class="step">
+            <div class="step-badge">4</div>
+            <div class="step-body">
+              <h4>Preflight Check &amp; Run Backup</h4>
+              <p>Verify source reachability, destination writability, and public key fingerprint consistency before starting:</p>
+              <div class="code-wrap">
+                <button class="copy-btn">Copy</button>
+                <pre><code>nov-nas-back check --config config.toml
+nov-nas-back run --config config.toml</code></pre>
+              </div>
+            </div>
+          </div>
+
+          <div class="step">
+            <div class="step-badge">5</div>
+            <div class="step-body">
+              <h4>List Snapshots &amp; Keyless Integrity Verification</h4>
+              <p>Audit backup health directly on the backup host without ever needing the private key:</p>
+              <div class="code-wrap">
+                <button class="copy-btn">Copy</button>
+                <pre><code>nov-nas-back list --config config.toml
+nov-nas-back verify --config config.toml --all</code></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. Platform Setup -->
+      <section class="card" id="platforms">
+        <h2><span class="section-num">6</span>Windows / macOS / Linux Platform Setup</h2>
+        <p class="section-lead">Snapshots and NVENC2 ciphertexts are fully cross-platform interoperable—a backup drive written on Windows can be verified and restored directly on macOS or Linux.</p>
+
+        <div class="tabs" data-tabs>
+          <div class="tab-bar">
+            <button class="tab-btn active" data-tab="win">Windows</button>
+            <button class="tab-btn" data-tab="mac">macOS</button>
+            <button class="tab-btn" data-tab="linux">Linux</button>
+          </div>
+
+          <div class="tab-panel active" data-panel="win">
+            <h3>1. NAS Credentials &amp; UNC Paths</h3>
+            <p>Open File Explorer, visit <code>\\192.168.1.10\photo</code>, sign in, and tick <strong>"Remember my credentials"</strong>. Always wrap Windows paths in <strong>single quotes</strong> in TOML:</p>
+            <div class="code-wrap">
+              <button class="copy-btn">Copy</button>
+              <pre><code>[global.encryption]
+enabled = true
+public_key_file = 'C:\ProgramData\nov-nas-back\backup.pub'
+
+[[jobs]]
+name = "photo"
+source = '\\192.168.1.10\photo'
+dest   = 'D:\backup\photo'      # Use NTFS for hard-link deduplication</code></pre>
+            </div>
+            <h3>2. Windows Task Scheduler (Unattended)</h3>
+            <ol>
+              <li>Press <code>Win + R</code> → <code>taskschd.msc</code> → Create Task.</li>
+              <li>Enable <strong>Run whether user is logged on or not</strong> (ensure NAS credentials are saved in Windows Credential Manager).</li>
+              <li>Configure your schedule trigger (e.g., daily at 02:00).</li>
+              <li>Action: Start a program → <code>C:\tools\nov-nas-back.exe</code>, arguments <code>run --config "C:\tools\config.toml"</code>, Start in <code>C:\tools</code>.</li>
+            </ol>
+          </div>
+
+          <div class="tab-panel" data-panel="mac">
+            <h3>1. Mount NAS SMB Share</h3>
+            <p>Press <code>⌘ + K</code> in Finder and connect to <code>smb://192.168.1.10/photo</code> (or use <code>mount_smbfs</code>), then point <code>source</code> to the mount path:</p>
+            <div class="code-wrap">
+              <button class="copy-btn">Copy</button>
+              <pre><code>[global.encryption]
+enabled = true
+public_key_file = '/Users/alice/.config/nov-nas-back/backup.pub'
+
+[[jobs]]
+name = "photo"
+source = '/Volumes/photo'
+dest   = '/Volumes/BackupAPFS/photo'   # APFS / HFS+ supports hard links</code></pre>
+            </div>
+            <h3>2. Automated Scheduling (launchd / cron)</h3>
+            <div class="code-wrap">
+              <button class="copy-btn">Copy</button>
+              <pre><code># Example crontab entry (daily at 02:30)
+30 2 * * * /usr/local/bin/nov-nas-back run --config /Users/alice/.config/nov-nas-back/config.toml</code></pre>
+            </div>
+          </div>
+
+          <div class="tab-panel" data-panel="linux">
+            <h3>1. Mount NAS CIFS / NFS Share</h3>
+            <div class="code-wrap">
+              <button class="copy-btn">Copy</button>
+              <pre><code># Read-only mount for Synology SMB share
+sudo mount -t cifs //192.168.1.10/photo /mnt/nas/photo \
+  -o ro,credentials=/etc/nas-smb.cred,vers=3.0</code></pre>
+            </div>
+            <div class="code-wrap">
+              <button class="copy-btn">Copy</button>
+              <pre><code>[global.encryption]
+enabled = true
+public_key_file = '/etc/nov-nas-back/backup.pub'
+
+[[jobs]]
+name = "photo"
+source = '/mnt/nas/photo'
+dest   = '/data/backup/photo'   # ext4 / XFS / Btrfs supports hard links</code></pre>
+            </div>
+            <h3>2. Automated Scheduling (systemd timer / cron)</h3>
+            <div class="code-wrap">
+              <button class="copy-btn">Copy</button>
+              <pre><code># Example cron using public key from environment variable
+0 2 * * * NOV_NAS_BACK_PUBLIC_KEY="nvpub1:..." /usr/local/bin/nov-nas-back run --config /etc/nov-nas-back/config.toml</code></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. Configuration Reference -->
+      <section class="card" id="config">
+        <h2><span class="section-num">7</span>Configuration Reference</h2>
+        <p class="section-lead">Strict TOML parsing (<code>deny_unknown_fields</code>) catches typos immediately at startup.</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Field</th>
+                <th>Type</th>
+                <th>Default</th>
+                <th>Description</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>global.concurrency</code></td>
+                <td>integer</td>
+                <td><code>4</code></td>
+                <td>Concurrent copy/encrypt workers (must be ≥ 1).</td>
+              </tr>
+              <tr>
+                <td><code>global.rate_limit_mbps</code></td>
+                <td>number</td>
+                <td><code>0</code></td>
+                <td>Global rate limit in MB/s (<code>0</code> = unlimited; must be finite and non-negative).</td>
+              </tr>
+              <tr>
+                <td><code>global.log_dir</code></td>
+                <td>path</td>
+                <td><code>"logs"</code></td>
+                <td>Directory for daily rolling log files.</td>
+              </tr>
+              <tr>
+                <td><code>global.keep_snapshots</code></td>
+                <td>integer</td>
+                <td><code>7</code></td>
+                <td>Number of committed snapshots to retain (<code>0</code> = never prune).</td>
+              </tr>
+              <tr>
+                <td><code>global.change_rate_threshold</code></td>
+                <td>number</td>
+                <td><code>0.3</code></td>
+                <td>Ransomware gate ratio in <code>[0.0, 1.0]</code>; <code>0</code> disables the gate.</td>
+              </tr>
+              <tr>
+                <td><code>global.min_changed_files</code></td>
+                <td>integer</td>
+                <td><code>100</code></td>
+                <td>Minimum changed files required before the gate triggers.</td>
+              </tr>
+              <tr>
+                <td><code>global.verify</code></td>
+                <td>enum</td>
+                <td><code>"sample"</code></td>
+                <td>Content verification level: <code>size</code>, <code>sample</code> (head/tail 4 KiB), or <code>full</code>.</td>
+              </tr>
+              <tr>
+                <td><code>global.encryption.enabled</code></td>
+                <td>boolean</td>
+                <td><code>false</code></td>
+                <td>Global default encryption toggle (overridable per job).</td>
+              </tr>
+              <tr>
+                <td><code>global.encryption.public_key_file</code></td>
+                <td>path</td>
+                <td>*(none)*</td>
+                <td>Path to public key file (<code>nvpub1:...</code>).</td>
+              </tr>
+              <tr>
+                <td><code>global.encryption.public_key_env</code></td>
+                <td>string</td>
+                <td>*(none)*</td>
+                <td>Environment variable holding the public key (takes precedence over file).</td>
+              </tr>
+              <tr>
+                <td><code>jobs[].name</code></td>
+                <td>string</td>
+                <td><span class="pill pill-red">required</span></td>
+                <td>Unique job name used by <code>--job</code> and logs.</td>
+              </tr>
+              <tr>
+                <td><code>jobs[].source</code></td>
+                <td>path</td>
+                <td><span class="pill pill-red">required</span></td>
+                <td>NAS shared folder path (Windows UNC or local mount point).</td>
+              </tr>
+              <tr>
+                <td><code>jobs[].dest</code></td>
+                <td>path</td>
+                <td><span class="pill pill-red">required</span></td>
+                <td>Local backup destination directory (must not overlap across jobs).</td>
+              </tr>
+              <tr>
+                <td><code>jobs[].encrypt</code></td>
+                <td>boolean</td>
+                <td>*(inherits)*</td>
+                <td>Optional per-job override to enable or disable encryption.</td>
+              </tr>
+              <tr>
+                <td><code>jobs[].public_key_file</code> / <code>public_key_env</code></td>
+                <td>path / string</td>
+                <td>*(inherits)*</td>
+                <td>Optional per-job dedicated public key override for keypair isolation.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 8. CLI Reference -->
+      <section class="card" id="commands">
+        <h2><span class="section-num">8</span>CLI Command Reference</h2>
+        <p class="section-lead">All commands are strictly non-interactive: exit code <code>0</code> on success, non-zero on failure.</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Command</th>
+                <th>Key Required</th>
+                <th>Flags &amp; Purpose</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>keygen</code></td>
+                <td><span class="pill pill-green">None</span></td>
+                <td><code>--private-output &lt;path&gt;</code>, <code>--public-output &lt;path&gt;</code>, <code>--force</code>. Generates an X25519 keypair (or prints env format to stdout).</td>
+              </tr>
+              <tr>
+                <td><code>check</code></td>
+                <td><span class="pill pill-blue">Public Key</span></td>
+                <td><code>--config &lt;file&gt;</code>. Verifies source reachability, destination writability, public key validity, and fingerprint match.</td>
+              </tr>
+              <tr>
+                <td><code>run</code></td>
+                <td><span class="pill pill-blue">Public Key</span></td>
+                <td><code>--config &lt;file&gt;</code>, <code>--job &lt;name&gt;</code>. Runs incremental backup for all jobs or a single job.</td>
+              </tr>
+              <tr>
+                <td><code>list</code></td>
+                <td><span class="pill pill-green">None</span></td>
+                <td><code>--config &lt;file&gt;</code>, <code>--job &lt;name&gt;</code>. Lists committed snapshots, file counts, and encryption badges.</td>
+              </tr>
+              <tr>
+                <td><code>verify</code></td>
+                <td><span class="pill pill-green">None</span> / <span class="pill pill-amber">--decrypt: Private</span></td>
+                <td><code>--config</code>, <code>--job</code>, <code>--all</code>, <code>--decrypt</code>, <code>--private-key-file</code>, <code>--private-key-env</code>. Parallel snapshot auditing.</td>
+              </tr>
+              <tr>
+                <td><code>restore</code></td>
+                <td><span class="pill pill-amber">Encrypted: Private</span></td>
+                <td><code>--config</code>, <code>--job</code>, <code>--snapshot &lt;ts&gt;</code>, <code>--target &lt;dir&gt;</code>, <code>--private-key-file</code>, <code>--private-key-env</code>. Parallel restore &amp; decryption.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout">
+          <strong>Runtime Environment Variables:</strong>
+          <ul>
+            <li><code>RUST_LOG=debug</code>: Show detailed per-file hard-link, content check, and timing logs.</li>
+            <li><code>RAYON_NUM_THREADS=8</code>: Tune thread count for parallel scan, verify, and restore (defaults to CPU core count).</li>
+            <li><code>NOV_NAS_BACK_PRIVATE_KEY</code>: Default fallback environment variable checked by <code>restore</code> and <code>verify --decrypt</code> when CLI flags are omitted.</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- 9. Verification & Restore -->
+      <section class="card" id="restore-verify">
+        <h2><span class="section-num">9</span>Integrity Verification &amp; Disaster Recovery</h2>
+        <p class="section-lead">Run regular keyless verification on the backup host and test full decryption restores periodically with your offline private key.</p>
+
+        <h3>1. Routine Keyless Verification (Backup Host)</h3>
+        <div class="code-wrap">
+          <button class="copy-btn">Copy</button>
+          <pre><code># Verify ciphertext sizes and BLAKE3 hashes for the latest snapshot
+nov-nas-back verify --config config.toml
+
+# Audit every snapshot of a specific job
+nov-nas-back verify --config config.toml --job photo --all</code></pre>
+        </div>
+
+        <h3>2. Deep AEAD Decryption Audit (Single-Pass I/O with Offline Private Key)</h3>
+        <div class="code-wrap">
+          <button class="copy-btn">Copy</button>
+          <pre><code>nov-nas-back verify --config config.toml --job photo --all --decrypt \
+  --private-key-file /offline-usb/backup.key</code></pre>
+        </div>
+
+        <h3>3. Parallel Restore to Target Directory</h3>
+        <div class="code-wrap">
+          <button class="copy-btn">Copy</button>
+          <pre><code># List available snapshot timestamps
+nov-nas-back list --config config.toml --job photo
+
+# Option A: Restore using offline private key file
+nov-nas-back restore --config config.toml \
+  --job photo \
+  --snapshot 20261210-020000 \
+  --target /tmp/restore-photo \
+  --private-key-file /offline-usb/backup.key
+
+# Option B: Restore using the default private key environment variable
+NOV_NAS_BACK_PRIVATE_KEY="nvsec1:..." nov-nas-back restore --config config.toml \
+  --job photo \
+  --snapshot 20261210-020000 \
+  --target /tmp/restore-photo</code></pre>
+        </div>
+
+        <div class="callout tip">
+          <strong>Seamless Plaintext → Encrypted Migration:</strong> Turning on <code>encrypt = true</code> on a job that previously ran unencrypted automatically establishes a fresh encrypted baseline—never hard-linking plaintext into an encrypted snapshot and never falsely triggering the ransomware change-rate gate. Subsequent runs resume full hard-link deduplication immediately.
+        </div>
+      </section>
+
+      <!-- 10. Troubleshooting -->
+      <section class="card" id="troubleshooting">
+        <h2><span class="section-num">10</span>Troubleshooting</h2>
+        <p class="section-lead">Common errors and how to resolve them quickly.</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width: 30%">Symptom / Error</th>
+                <th>Cause &amp; Resolution</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>PrivateKeyInPublicSlot (nvsec1:)</code></td>
+                <td>A private key was placed into <code>public_key_file</code> or <code>public_key_env</code>. Replace it with the matching public key (<code>nvpub1:...</code>) and remove the private key from the backup host.</td>
+              </tr>
+              <tr>
+                <td><code>KeyMismatch</code></td>
+                <td>The configured public key does not match the previous snapshot's fingerprint, or the wrong private key was supplied to <code>restore</code>. Verify you are using the matching keypair, or point to a fresh <code>dest</code> directory if intentionally rotating keys.</td>
+              </tr>
+              <tr>
+                <td><code>RansomwareSuspected</code></td>
+                <td>Modified existing files exceeded <code>change_rate_threshold</code> and <code>min_changed_files</code>. Inspect the NAS for ransomware or legitimate bulk edits; only after confirming safety, temporarily raise the threshold or set it to <code>0</code> for one run.</td>
+              </tr>
+              <tr>
+                <td><code>SourceUnreachable</code> / Access Denied</td>
+                <td>NAS is offline, share unmounted, or Windows Credential Manager entry expired. Remount / re-authenticate and re-run <code>check</code>.</td>
+              </tr>
+              <tr>
+                <td><code>.in-progress-*</code> folder in <code>.snapshots/</code></td>
+                <td>A previous run was killed, lost power, or had partial file copy errors. Staging folders are safely ignored by <code>list</code>/<code>latest</code>/<code>prune</code> and can be deleted manually after investigating the logs.</td>
+              </tr>
+              <tr>
+                <td>Disk usage grows fast across snapshots</td>
+                <td>Check if <code>dest</code> is formatted as <strong>exFAT/FAT32</strong> (hard links unsupported, falling back to full copies) or if <code>keep_snapshots = 0</code>. Reformat to NTFS / APFS / ext4 for zero-duplicate hard linking.</td>
+              </tr>
+              <tr>
+                <td><code>verify</code> reports <code>mismatch</code> or <code>missing</code></td>
+                <td>Files on the backup drive suffered corruption, silent bitrot, or tampering. Check drive SMART health and restore from an earlier clean snapshot.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <footer>
+        nov-nas-back User Manual · Standalone Offline HTML Edition (Zero external dependencies · Print/PDF friendly)
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    document.querySelectorAll('.copy-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const code = btn.parentElement.querySelector('pre code')?.innerText || '';
+        try {
+          await navigator.clipboard.writeText(code);
+          const old = btn.textContent;
+          btn.textContent = 'Copied ✓';
+          setTimeout(() => (btn.textContent = old), 1500);
+        } catch {
+          btn.textContent = 'Copy failed';
+          setTimeout(() => (btn.textContent = 'Copy'), 1500);
+        }
+      });
+    });
+
+    document.querySelectorAll('[data-tabs]').forEach((wrap) => {
+      const btns = wrap.querySelectorAll('.tab-btn');
+      const panels = wrap.querySelectorAll('.tab-panel');
+      btns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.tab;
+          btns.forEach((b) => b.classList.toggle('active', b === btn));
+          panels.forEach((p) => p.classList.toggle('active', p.dataset.panel === target));
+        });
+      });
+    });
+
+    const navLinks = Array.from(document.querySelectorAll('.nav a'));
+    const sections = navLinks
+      .map((a) => document.querySelector(a.getAttribute('href')))
+      .filter(Boolean);
+
+    navLinks.forEach((a) => {
+      a.addEventListener('click', () => {
+        document.querySelector('.sidebar')?.classList.remove('open');
+      });
+    });
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            const id = '#' + entry.target.id;
+            navLinks.forEach((a) => a.classList.toggle('active', a.getAttribute('href') === id));
+          }
+        });
+      },
+      { rootMargin: '-20% 0px -65% 0px' }
+    );
+    sections.forEach((sec) => observer.observe(sec));
+  </script>
+</body>
+</html>

@@ -5,7 +5,7 @@
 [![加密算法](https://img.shields.io/badge/encryption-X25519%20%2B%20XChaCha20--Poly1305-1e3a8a)](#非对称公钥加密)
 [![License: MIT](https://img.shields.io/github/license/wfirooooooo/nov-nas-back)](LICENSE)
 
-[English](README.md) | **简体中文** | [图文版 HTML 使用手册](docs/manual.html)
+[English](README.md) | **简体中文** | [图文手册 (中文)](docs/manual.html) | [HTML Manual (EN)](docs/manual.en.html)
 
 **nov-nas-back** 是一款面向 **群晖 NAS** 的轻量、高性能离线增量备份工具，支持 **Windows、macOS 与 Linux** 三平台。单文件开箱即用，内置**非对称公钥加密**（备份机只持公钥无法解密历史备份）、**硬链接快照零重复存储**以及**四层防勒索防护**。
 
@@ -32,7 +32,7 @@
 | **macOS** | Apple Silicon (arm64) | `nov-nas-back-macos-aarch64.tar.gz` |
 | **Linux** | x86_64 | `nov-nas-back-linux-x86_64.tar.gz` |
 
-每个压缩包均包含可执行文件、`config.example.toml`、`docs/manual.html` 与 `LICENSE`。运行前建议结合 `SHA256SUMS.txt` 校验完整性：
+每个压缩包均包含可执行文件、`config.example.toml`、`docs/manual.html`、`docs/manual.en.html` 与 `LICENSE`。运行前建议结合 `SHA256SUMS.txt` 校验完整性：
 
 ```bash
 # macOS / Linux
@@ -171,7 +171,7 @@ nov-nas-back restore --config config.toml \
 
 ## 完整手册与反馈
 
-- **图文版 HTML 使用手册**：下载或打开仓库中的 [`docs/manual.html`](docs/manual.html)（含 4 张架构图、三平台切换标签、命令一键复制与排障手册，离线可用）。
+- **图文版 HTML 使用手册**：下载或打开仓库中的 [`docs/manual.html`](docs/manual.html)（简体中文）或 [`docs/manual.en.html`](docs/manual.en.html)（English），含 4 张架构图、三平台切换标签、命令一键复制与排障手册，离线可用。
 - **问题与建议**：欢迎在 [GitHub Issues](https://github.com/wfirooooooo/nov-nas-back/issues) 提交反馈。
 
 ## License

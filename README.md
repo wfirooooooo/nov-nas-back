@@ -5,7 +5,7 @@
 [![Encryption](https://img.shields.io/badge/encryption-X25519%20%2B%20XChaCha20--Poly1305-1e3a8a)](#asymmetric-public-key-encryption)
 [![License: MIT](https://img.shields.io/github/license/wfirooooooo/nov-nas-back)](LICENSE)
 
-**English** | [简体中文](README.zh-CN.md) | [Illustrated HTML Manual](docs/manual.html)
+**English** | [简体中文](README.zh-CN.md) | [Illustrated HTML Manual (EN)](docs/manual.en.html) | [图文手册 (中文)](docs/manual.html)
 
 **nov-nas-back** is a fast, lightweight offline incremental backup tool for **Synology NAS** shared folders across **Windows, macOS, and Linux**. It combines **asymmetric public-key encryption** (the backup host can only encrypt and cannot decrypt historical backups), **hard-link snapshot deduplication** (zero duplicate storage for unchanged files), and **four-layer ransomware defense** in a single standalone binary.
 
@@ -32,7 +32,7 @@ Download the prebuilt release archive for your platform from [**GitHub Releases*
 | **macOS** | Apple Silicon (arm64) | `nov-nas-back-macos-aarch64.tar.gz` |
 | **Linux** | x86_64 | `nov-nas-back-linux-x86_64.tar.gz` |
 
-Each archive includes the standalone binary, `config.example.toml`, `docs/manual.html`, and `LICENSE`. Verify checksums against `SHA256SUMS.txt` before running:
+Each archive includes the standalone binary, `config.example.toml`, `docs/manual.en.html`, `docs/manual.html`, and `LICENSE`. Verify checksums against `SHA256SUMS.txt` before running:
 
 ```bash
 # macOS / Linux
@@ -210,7 +210,7 @@ Exit code is `0` on success and non-zero on failure. Set `RUST_LOG=debug` for de
 
 ## Documentation & Support
 
-- **Full Illustrated User Manual**: Open [`docs/manual.html`](docs/manual.html) locally in any browser (offline single-file HTML with architecture diagrams, platform tabs, and troubleshooting).
+- **Full Illustrated User Manual**: Open [`docs/manual.en.html`](docs/manual.en.html) (English) or [`docs/manual.html`](docs/manual.html) (简体中文) locally in any browser — offline single-file HTML with architecture diagrams, platform tabs, and troubleshooting.
 - **Issues & Feedback**: Please report bugs or feature requests via [GitHub Issues](https://github.com/wfirooooooo/nov-nas-back/issues).
 
 ## License
