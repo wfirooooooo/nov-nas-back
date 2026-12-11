@@ -498,12 +498,13 @@
         <div class="nav-group-title">Operations</div>
         <ul class="nav">
           <li><a href="#restore-verify">9. Verification &amp; Restore</a></li>
-          <li><a href="#troubleshooting">10. Troubleshooting</a></li>
+          <li><a href="#resilience">10. Filenames &amp; Fault Tolerance</a></li>
+          <li><a href="#troubleshooting">11. Troubleshooting</a></li>
         </ul>
       </div>
 
       <div class="sidebar-foot">
-        <div><strong>Version</strong>: v0.2.0 (NVENC2)</div>
+        <div><strong>Version</strong>: v0.2.x (NVENC2)</div>
         <div><strong>Platforms</strong>: Windows · macOS · Linux</div>
         <div><strong>License</strong>: MIT (Docs)</div>
       </div>
@@ -1211,9 +1212,71 @@ NOV_NAS_BACK_PRIVATE_KEY="nvsec1:..." nov-nas-back restore --config config.toml 
         </div>
       </section>
 
-      <!-- 10. Troubleshooting -->
+      <!-- 10. Special Filenames & Fault Tolerance -->
+      <section class="card" id="resilience">
+        <h2><span class="section-num">10</span>Special Filenames &amp; Fault Tolerance</h2>
+        <p class="section-lead">Built for real-world NAS archives containing spaces, symbols, ultra-long names, legacy garbled encodings, and occasional unreadable files—without ever halting your backup pipeline.</p>
+
+        <h3>1. Cross-OS Special &amp; Garbled Filename Compatibility (<code>.novmap/</code> Mapping)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width: 26%">Filename Case</th>
+                <th style="width: 37%">Snapshot Storage &amp; Incremental Strategy</th>
+                <th style="width: 37%">Verification &amp; Restore Behavior</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Spaces, Unicode/Emoji, Shell Symbols</strong><br><code>' $ &amp; ; ( ) [ ] # % ~</code></td>
+                <td>All file I/O uses native OS APIs (zero shell invocation). Stored <strong>verbatim</strong> on disk, 100% compatible with existing v1/v2 snapshots.</td>
+                <td>Direct pass-through during <code>verify</code> and <code>restore</code> with zero overhead.</td>
+              </tr>
+              <tr>
+                <td><strong>Cross-OS Illegal Chars / Reserved Names</strong><br><code>&lt; &gt; : " \ | ? *</code>, control chars, trailing space/dot, <code>CON</code>/<code>NUL</code></td>
+                <td>Mapped deterministically to a pure-ASCII 2-level shard <code>.novmap/&lt;2hex&gt;/&lt;2hex&gt;/&lt;64hex&gt;</code>, keeping snapshots portable across Linux, macOS, Windows, and exFAT while preserving hard-link deduplication.</td>
+                <td>Restored <strong>verbatim</strong> on OSes that support the name; on incompatible target OSes, sanitized safely with a deterministic <code>.nov-&lt;hash8&gt;</code> suffix so no file is lost or overwritten.</td>
+              </tr>
+              <tr>
+                <td><strong>Non-UTF-8 Raw Bytes / Unpaired UTF-16</strong><br>Legacy GBK / Big5 / Shift-JIS names</td>
+                <td>Lossless collision-free manifest keys (<code>~novraw8~</code> / <code>~novraw16~</code>) prevent lossy UTF-8 collisions; files are stored safely under <code>.novmap/</code>.</td>
+                <td>Byte-for-byte identical restore on Linux; safely adapted with warning logs on macOS (APFS requires UTF-8) and Windows.</td>
+              </tr>
+              <tr>
+                <td><strong>Near-255-Byte Names &amp; Windows Long Paths</strong><br><code>NAME_MAX</code> / 260-char <code>MAX_PATH</code></td>
+                <td>Temp files use short pure-ASCII <code>.novtmp-&lt;pid&gt;-&lt;seq&gt;</code> (never triggering <code>ENAMETOOLONG</code>); components &gt; 240 bytes auto-map to <code>.novmap/</code>; Windows auto-applies <code>\\?\</code> / <code>\\?\UNC\</code> extended paths.</td>
+                <td>End-to-end backup, encryption, verification, and restore bypass the legacy 260-character Windows path limit.</td>
+              </tr>
+              <tr>
+                <td><strong>Case-Only Collisions</strong><br>e.g. <code>Report.pdf</code> &amp; <code>report.pdf</code></td>
+                <td>Global scan detects file-level and directory-level case-folded collisions and routes colliding groups to <code>.novmap/</code>, preventing silent overwrites on Windows NTFS / macOS APFS.</td>
+                <td>Probes target case sensitivity on restore: restores verbatim on case-sensitive volumes, or appends <code>.nov-&lt;hash8&gt;</code> to duplicates on case-insensitive volumes.</td>
+              </tr>
+              <tr>
+                <td><strong>Root Reserved Name Protection</strong><br>Top-level <code>manifest.json</code> / <code>.novmap</code> / <code>.novtmp-*</code></td>
+                <td>User files (or folders) named <code>manifest.json</code> (any casing) at the source root are redirected to <code>.novmap/</code> so they <strong>never collide with or get overwritten by</strong> the snapshot manifest. Nested <code>sub/manifest.json</code> files stay verbatim.</td>
+                <td>Snapshot manifests are written atomically via <code>.novtmp-manifest.json</code> + rename; user root <code>manifest.json</code> restores verbatim to target.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>2. Skip-on-Error Fault Tolerance &amp; Audit Trail</h3>
+        <div class="callout info">
+          <strong>Resilience Guarantee: Skip Broken Items, Record Clearly, Keep Pipeline Running</strong>
+          <ul>
+            <li><strong>Per-file read / copy / encryption failure:</strong> Permission-denied files, files modified mid-copy, or single-file encryption errors automatically clean up temp files, skip only that file, and record <code>{ path, stage, reason }</code> in both the log file and the snapshot's <code>manifest.json</code> (<code>skipped</code> array). All healthy files commit normally, and <code>nov-nas-back list</code> displays the skipped count.</li>
+            <li><strong>Zero-success baseline protection:</strong> If a job hits errors with 0 files succeeded (e.g. an unmounted NAS share), the empty staging folder is cleaned up without committing—<strong>preserving your previous healthy snapshot baseline</strong> and skipping pruning.</li>
+            <li><strong>Multi-job isolation:</strong> A snapshot or key error in one job is logged and skipped without blocking remaining healthy jobs in the same config.</li>
+            <li><strong>Security circuit-breakers remain strict:</strong> <code>KeyMismatch</code> and <code>RansomwareSuspected</code> still abort the affected job and surface a non-zero exit code so security threats are never silently ignored.</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- 11. Troubleshooting -->
       <section class="card" id="troubleshooting">
-        <h2><span class="section-num">10</span>Troubleshooting</h2>
+        <h2><span class="section-num">11</span>Troubleshooting</h2>
         <p class="section-lead">Common errors and how to resolve them quickly.</p>
 
         <div class="table-wrap">
@@ -1243,7 +1306,15 @@ NOV_NAS_BACK_PRIVATE_KEY="nvsec1:..." nov-nas-back restore --config config.toml 
               </tr>
               <tr>
                 <td><code>.in-progress-*</code> folder in <code>.snapshots/</code></td>
-                <td>A previous run was killed, lost power, or had partial file copy errors. Staging folders are safely ignored by <code>list</code>/<code>latest</code>/<code>prune</code> and can be deleted manually after investigating the logs.</td>
+                <td>A previous run was abruptly killed or lost power before committing. Staging folders are safely ignored by <code>list</code>/<code>latest</code>/<code>prune</code> and can be deleted manually after checking logs.</td>
+              </tr>
+              <tr>
+                <td>A <code>.novmap/</code> folder appears inside a snapshot</td>
+                <td>Expected behavior when source files contain cross-OS illegal characters, raw non-UTF-8 bytes, ultra-long names, case-only duplicates, or a root-level <code>manifest.json</code>. Both <code>verify</code> and <code>restore</code> handle <code>.novmap/</code> automatically—do not delete it.</td>
+              </tr>
+              <tr>
+                <td><code>list</code> reports skipped files on a snapshot</td>
+                <td>One or more problematic files were skipped so the rest of the backup could finish. Inspect the <code>skipped</code> array inside that snapshot's <code>manifest.json</code> or check the daily log file for exact paths, stages, and reasons.</td>
               </tr>
               <tr>
                 <td>Disk usage grows fast across snapshots</td>

@@ -676,12 +676,13 @@
         <div class="nav-group-title">运维保障</div>
         <ul class="nav">
           <li><a href="#restore-verify">9. 完整性校验与灾难恢复</a></li>
-          <li><a href="#troubleshooting">10. 常见问题与排障</a></li>
+          <li><a href="#resilience">10. 特殊文件名与容错保障</a></li>
+          <li><a href="#troubleshooting">11. 常见问题与排障</a></li>
         </ul>
       </div>
 
       <div class="sidebar-foot">
-        <div><strong>适用版本</strong>：v0.2.0（NVENC2）</div>
+        <div><strong>适用版本</strong>：v0.2.x（NVENC2）</div>
         <div><strong>运行平台</strong>：Windows / macOS / Linux</div>
         <div><strong>开源协议</strong>：MIT License</div>
       </div>
@@ -1399,9 +1400,71 @@ NOV_NAS_BACK_PRIVATE_KEY="nvsec1:..." nov-nas-back restore --config config.toml 
         </div>
       </section>
 
-      <!-- 10. 常见问题与排障 -->
+      <!-- 10. 特殊文件名与容错保障 -->
+      <section class="card" id="resilience">
+        <h2><span class="section-num">10</span>特殊文件名兼容与异常容错保障</h2>
+        <p class="section-lead">针对真实 NAS 中常见的空格、特殊符号、超长文件名、历史乱码字节及偶发文件读写异常，提供跨平台无损映射与不中断整体流程的容错机制。</p>
+
+        <h3>1. 跨平台特殊与乱码文件名自动兼容（<code>.novmap/</code> 安全映射）</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width: 26%">文件名场景</th>
+                <th style="width: 37%">快照存储与增量策略</th>
+                <th style="width: 37%">校验与恢复行为</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>空格、中文/Emoji、常见符号</strong><br><code>' $ &amp; ; ( ) [ ] # % ~</code></td>
+                <td>全程使用原生系统 API（无 Shell 拼接），<strong>原样直存</strong>，100% 兼容旧版 v1/v2 快照。</td>
+                <td><code>verify</code> 与 <code>restore</code> 原路径直读直写，零额外转换开销。</td>
+              </tr>
+              <tr>
+                <td><strong>跨 OS 非法字符 / 保留名</strong><br><code>&lt; &gt; : " \ | ? *</code>、控制字符、尾部空格/点、<code>CON</code>/<code>NUL</code></td>
+                <td>自动映射到纯 ASCII 两级分片路径 <code>.novmap/&lt;2hex&gt;/&lt;2hex&gt;/&lt;64hex&gt;</code>，快照可无障碍跨 Linux / macOS / Windows / exFAT 迁移，增量仍支持硬链接去重。</td>
+                <td>同平台支持时 <strong>100% 原名还原</strong>；跨 OS 恢复到不支持的盘时自动清洗并附加 <code>.nov-&lt;hash8&gt;</code> 后缀，避免失败或覆盖。</td>
+              </tr>
+              <tr>
+                <td><strong>非 UTF-8 乱码字节 / 孤立 UTF-16</strong><br>旧 GBK / Big5 / Shift-JIS 文件名</td>
+                <td>清单 Key 采用确定性无损编码（<code>~novraw8~</code> / <code>~novraw16~</code>），彻底消除有损转码碰撞，落盘自动映射到 <code>.novmap/</code>。</td>
+                <td>Linux 上字节级原样还原；macOS（APFS 强制 UTF-8）与 Windows 上自动安全改名恢复并记录告警日志。</td>
+              </tr>
+              <tr>
+                <td><strong>超长文件名与 Windows 长路径</strong><br>接近 255 字节 / 超过 260 字符</td>
+                <td>临时文件固定使用短纯 ASCII 名 <code>.novtmp-&lt;pid&gt;-&lt;seq&gt;</code>，避免 <code>ENAMETOOLONG</code>；单分量 &gt; 240 字节自动映射；Windows 自动附加 <code>\\?\</code> / <code>\\?\UNC\</code> 扩展前缀。</td>
+                <td>全链路读写、加密、校验、恢复均不受 Windows 260 字符 <code>MAX_PATH</code> 限制。</td>
+              </tr>
+              <tr>
+                <td><strong>大小写仅差的重名冲突</strong><br>如 <code>Report.pdf</code> 与 <code>report.pdf</code></td>
+                <td>扫描阶段全局检测文件级与目录级大小写折叠冲突，冲突组自动映射至 <code>.novmap/</code>，防止在 Windows NTFS / macOS APFS 上静默覆盖。</td>
+                <td>恢复到区分大小写盘时原样还原；恢复到不区分大小写盘时自动探测并为冲突副本追加 <code>.nov-&lt;hash8&gt;</code> 防止覆盖。</td>
+              </tr>
+              <tr>
+                <td><strong>顶层保留名防覆盖</strong><br>根部 <code>manifest.json</code> / <code>.novmap</code> / <code>.novtmp-*</code></td>
+                <td>源目录根部的用户 <code>manifest.json</code>（任意大小写或同名目录）自动映射至 <code>.novmap/</code>，<strong>绝不与快照清单互相覆盖</strong>；子目录内 <code>sub/manifest.json</code> 保持原样直存。</td>
+                <td>快照清单先写 <code>.novtmp-manifest.json</code> 再原子替换；恢复时用户的根部 <code>manifest.json</code> 原样还原。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>2. 单文件与单任务异常跳过（不中断整体流程）</h3>
+        <div class="callout info">
+          <strong>全链路容错原则：跳过异常、完整记录、保留健康数据、守住安全红线</strong>
+          <ul>
+            <li><strong>单文件读取 / 拷贝 / 加密失败：</strong>遇到权限不足、文件被占用、拷贝中途被修改或单文件加密异常时，自动清理残余 <code>.novtmp-*</code>、跳过该文件并把 <code>{ path, stage, reason }</code> 记录到日志文件与快照 <code>manifest.json</code> 的 <code>skipped</code> 字段，其余文件照常完成并提交快照；<code>nov-nas-back list</code> 会直观提示 <code>跳过 N 个</code>。</li>
+            <li><strong>全量失败保护历史基准：</strong>若某次任务因挂载断开等原因导致 0 个文件成功且存在错误，工具会清理空的暂存目录并跳过本次提交，<strong>绝不用空快照覆盖上一份完好基准</strong>，也不裁剪历史旧快照。</li>
+            <li><strong>多任务故障隔离：</strong>单个任务因公钥异常或目标盘不可写导致快照失败时，记录 <code>error</code> 日志并跳过该任务，其余健康任务照常执行不受影响。</li>
+            <li><strong>安全熔断不静默忽略：</strong>密钥对不匹配（<code>KeyMismatch</code>）与疑似勒索大规模篡改（<code>RansomwareSuspected</code>）仍会严格中止对应任务并在退出码中明确告警。</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- 11. 常见问题与排障 -->
       <section class="card" id="troubleshooting">
-        <h2><span class="section-num">10</span>常见问题与排障手册</h2>
+        <h2><span class="section-num">11</span>常见问题与排障手册</h2>
         <p class="section-lead">汇总日常使用与加密运维中最常见的报错与处理方式。</p>
 
         <div class="table-wrap">
@@ -1431,7 +1494,15 @@ NOV_NAS_BACK_PRIVATE_KEY="nvsec1:..." nov-nas-back restore --config config.toml 
               </tr>
               <tr>
                 <td><code>dest/.snapshots/</code> 出现 <code>.in-progress-*</code> 目录</td>
-                <td>上次运行中途被强杀、断电或存在部分文件拷贝失败。程序会自动忽略该目录，绝不会污染上一份正式快照；确认原因后可直接手动删除残留的 <code>.in-progress-*</code> 目录。</td>
+                <td>上次运行中途被强杀或断电导致未提交。程序会自动忽略该目录，绝不会污染上一份正式快照；确认原因后可直接手动删除残留的 <code>.in-progress-*</code> 目录。</td>
+              </tr>
+              <tr>
+                <td>快照里出现了 <code>.novmap/</code> 目录</td>
+                <td>这是正常现象：源目录中存在跨 OS 非法字符、超长名、非 UTF-8 乱码、大小写冲突或顶层 <code>manifest.json</code>，工具自动将其安全映射到 <code>.novmap/</code>。<code>verify</code> 会自动核验它们，<code>restore</code> 会自动还原回原始文件名，切勿手动删除。</td>
+              </tr>
+              <tr>
+                <td><code>list</code> 显示某个快照 <code>跳过 N 个</code></td>
+                <td>说明该次备份中有 N 个异常文件被容错跳过（其余文件均已正常备份与提交）。打开该快照下的 <code>manifest.json</code> 查看 <code>skipped</code> 数组或检查当日日志文件，即可看到每个文件的路径、失败阶段与具体原因。</td>
               </tr>
               <tr>
                 <td>备份盘空间增长很快，看似未去重</td>
