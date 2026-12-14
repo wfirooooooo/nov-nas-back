@@ -661,7 +661,7 @@
         <ul class="nav">
           <li><a href="#overview" class="active">1. 产品特性与架构</a></li>
           <li><a href="#encryption">2. 非对称公钥加密模型</a></li>
-          <li><a href="#dedup">3. 快照硬链接与增量同步</a></li>
+          <li><a href="#dedup">3. 对象池去重与增量同步</a></li>
           <li><a href="#ransomware">4. 四层防勒索防护</a></li>
         </ul>
 
@@ -682,7 +682,7 @@
       </div>
 
       <div class="sidebar-foot">
-        <div><strong>适用版本</strong>：v0.2.x（NVENC2）</div>
+        <div><strong>适用版本</strong>：v0.3.0（v3 对象池）</div>
         <div><strong>运行平台</strong>：Windows / macOS / Linux</div>
         <div><strong>开源协议</strong>：MIT License</div>
       </div>
@@ -885,61 +885,61 @@
         </div>
       </section>
 
-      <!-- 3. 快照硬链接与增量同步 -->
+      <!-- 3. 对象池去重与增量同步 -->
       <section class="card" id="dedup">
-        <h2><span class="section-num">3</span>快照硬链接去重与免解密增量同步</h2>
-        <p class="section-lead">加密后的密文长度与内容都和源文件不同，为什么二次同步依然“零重复加密、零重复存储”？</p>
+        <h2><span class="section-num">3</span>内容寻址对象池去重与免解密增量同步（v3）</h2>
+        <p class="section-lead">所有文件内容存入无扩展名只读对象池 <code>.objects/</code>，快照目录仅存几 KB 的 <code>manifest.json</code>——彻底消除多倍占用假象、兼容 exFAT、并从根源杜绝双击 Excel 误改密文。</p>
 
         <div class="diagram-box">
-          <svg viewBox="0 0 900 250" width="900" height="250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="快照硬链接去重示意图">
+          <svg viewBox="0 0 900 250" width="900" height="250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="v3 对象池去重示意图">
             <!-- Snap 1 -->
             <rect x="24" y="20" width="230" height="115" rx="12" fill="#eff6ff" stroke="#60a5fa" stroke-width="1.6"/>
-            <text x="139" y="44" text-anchor="middle" font-size="13" font-weight="700" fill="#1e3a8a">快照 1：20261209-020000</text>
+            <text x="139" y="44" text-anchor="middle" font-size="13" font-weight="700" fill="#1e3a8a">快照 1：仅 manifest.json</text>
             <rect x="42" y="56" width="194" height="28" rx="6" fill="#fff" stroke="#93c5fd"/>
-            <text x="139" y="74" text-anchor="middle" font-size="11.5" fill="#1e293b">a.jpg (密文 · 首次加密)</text>
+            <text x="139" y="74" text-anchor="middle" font-size="11.5" fill="#1e293b">a.xlsx → obj:a1b2…</text>
             <rect x="42" y="92" width="194" height="28" rx="6" fill="#fff" stroke="#93c5fd"/>
-            <text x="139" y="110" text-anchor="middle" font-size="11.5" fill="#1e293b">b.pdf (密文 · 首次加密)</text>
+            <text x="139" y="110" text-anchor="middle" font-size="11.5" fill="#1e293b">b.pdf → obj:c3d4…</text>
 
             <!-- Snap 2 -->
             <rect x="334" y="20" width="235" height="115" rx="12" fill="#f0fdfa" stroke="#2dd4bf" stroke-width="1.6"/>
-            <text x="451" y="44" text-anchor="middle" font-size="13" font-weight="700" fill="#134e4a">快照 2：20261210-020000</text>
+            <text x="451" y="44" text-anchor="middle" font-size="13" font-weight="700" fill="#134e4a">快照 2：仅 manifest.json</text>
             <rect x="352" y="56" width="199" height="28" rx="6" fill="#dcfce7" stroke="#22c55e"/>
-            <text x="451" y="74" text-anchor="middle" font-size="11.5" font-weight="600" fill="#166534">a.jpg (未变 → 硬链接复用)</text>
+            <text x="451" y="74" text-anchor="middle" font-size="11.5" font-weight="600" fill="#166534">a.xlsx (未变/已删结转 → 复用)</text>
             <rect x="352" y="92" width="199" height="28" rx="6" fill="#fef3c7" stroke="#f59e0b"/>
-            <text x="451" y="110" text-anchor="middle" font-size="11.5" font-weight="600" fill="#92400e">b.pdf (已改 → 写入新密文)</text>
+            <text x="451" y="110" text-anchor="middle" font-size="11.5" font-weight="600" fill="#92400e">b.pdf (已改 → obj:e5f6…)</text>
 
             <!-- Manifest explanation -->
             <rect x="612" y="20" width="265" height="115" rx="12" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
-            <text x="744" y="44" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">v2 manifest.json 驱动比对</text>
-            <text x="628" y="68" font-size="11.5" fill="#334155">• plain_size + mtime（2秒容差）</text>
-            <text x="628" y="88" font-size="11.5" fill="#334155">• plain_sample_hash（头尾 4KiB）</text>
-            <text x="628" y="108" font-size="11.5" fill="#334155">• plain_hash（全量 Keyed BLAKE3）</text>
-            <text x="628" y="126" font-size="11" font-weight="700" fill="#2563eb">→ 无需解密即可精确判断文件是否变化</text>
+            <text x="744" y="44" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">v3 清单驱动 + 只读防误改</text>
+            <text x="628" y="68" font-size="11.5" fill="#334155">• plain_size + mtime + Keyed BLAKE3</text>
+            <text x="628" y="88" font-size="11.5" fill="#334155">• 对象无扩展名 + 只读（防 Excel 误改）</text>
+            <text x="628" y="108" font-size="11.5" fill="#334155">• 默认 preserve_deleted 保留已删文件</text>
+            <text x="628" y="126" font-size="11" font-weight="700" fill="#2563eb">→ 裁剪旧快照后自动 GC 回收孤立对象</text>
 
-            <!-- Physical Inodes -->
-            <rect x="92" y="182" width="160" height="48" rx="10" fill="#1e293b"/>
-            <text x="172" y="203" text-anchor="middle" font-size="11.5" font-weight="700" fill="#34d399">物理块 #101 (a.jpg 密文)</text>
-            <text x="172" y="220" text-anchor="middle" font-size="10.5" fill="#cbd5e1">引用计数 = 2（仅占 1 份空间）</text>
+            <!-- Physical Objects -->
+            <rect x="78" y="182" width="184" height="48" rx="10" fill="#1e293b"/>
+            <text x="170" y="203" text-anchor="middle" font-size="11" font-weight="700" fill="#34d399">.objects/a1/b2/a1b2…</text>
+            <text x="170" y="220" text-anchor="middle" font-size="10.5" fill="#cbd5e1">只读密文（两份快照共用 1 份）</text>
 
-            <rect x="292" y="182" width="155" height="48" rx="10" fill="#1e293b"/>
-            <text x="369" y="203" text-anchor="middle" font-size="11.5" font-weight="700" fill="#93c5fd">物理块 #102 (b.pdf 旧版)</text>
-            <text x="369" y="220" text-anchor="middle" font-size="10.5" fill="#cbd5e1">快照 1 独享（可随时回滚）</text>
+            <rect x="286" y="182" width="170" height="48" rx="10" fill="#1e293b"/>
+            <text x="371" y="203" text-anchor="middle" font-size="11" font-weight="700" fill="#93c5fd">.objects/c3/d4/c3d4…</text>
+            <text x="371" y="220" text-anchor="middle" font-size="10.5" fill="#cbd5e1">b.pdf 旧版（裁剪后 GC 回收）</text>
 
-            <rect x="486" y="182" width="155" height="48" rx="10" fill="#1e293b"/>
-            <text x="563" y="203" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fbbf24">物理块 #205 (b.pdf 新版)</text>
-            <text x="563" y="220" text-anchor="middle" font-size="10.5" fill="#cbd5e1">快照 2 独享</text>
+            <rect x="480" y="182" width="170" height="48" rx="10" fill="#1e293b"/>
+            <text x="565" y="203" text-anchor="middle" font-size="11" font-weight="700" fill="#fbbf24">.objects/e5/f6/e5f6…</text>
+            <text x="565" y="220" text-anchor="middle" font-size="10.5" fill="#cbd5e1">b.pdf 新版（只读密文）</text>
 
-            <!-- Hardlink lines -->
+            <!-- Object reference lines -->
             <path d="M 105 84 L 155 182" stroke="#22c55e" stroke-width="2" fill="none"/>
             <path d="M 380 84 L 195 182" stroke="#22c55e" stroke-width="2" stroke-dasharray="5 3" fill="none"/>
             <path d="M 185 120 L 350 182" stroke="#60a5fa" stroke-width="2" fill="none"/>
             <path d="M 480 120 L 555 182" stroke="#f59e0b" stroke-width="2" fill="none"/>
           </svg>
-          <div class="diagram-caption">图 3：硬链接共享物理数据块原理（删除旧快照只减引用计数，不影响仍被引用的文件）</div>
+          <div class="diagram-caption">图 3：v3 内容寻址对象池原理（快照目录仅含轻量 manifest.json；所有文件系统含 exFAT 均实现零重复去重）</div>
         </div>
 
         <div class="callout tip">
-          <strong>关于硬盘文件系统：</strong>硬链接去重要求本地目标盘 <code>dest</code> 为支持硬链接的文件系统——Windows 推荐 <strong>NTFS</strong>，macOS 推荐 <strong>APFS / HFS+</strong>，Linux 推荐 <strong>ext4 / XFS / Btrfs</strong>。若目标盘为 exFAT/FAT32，工具会自动降级为普通拷贝（不会报错，但会失去跨快照零额外空间的去重效果）。
+          <strong>全文件系统免硬链接真去重 &amp; 旧版无缝升级：</strong>v3 不再依赖操作系统硬链接，无论备份硬盘是 <strong>NTFS、APFS、ext4、Btrfs 还是移动硬盘出厂默认的 exFAT / FAT32</strong>，都能实现真正的零重复占用。此前使用 v1/v2 创建的历史快照仍可直接 <code>verify</code> 与 <code>restore</code>，并在下次运行 v3 备份时自动本地无损导入对象池（零重传、零重加密）。
         </div>
       </section>
 
@@ -1220,7 +1220,13 @@ dest   = '/data/backup/photo'   # ext4 / XFS / Btrfs 原生支持硬链接</code
                 <td><code>global.keep_snapshots</code></td>
                 <td>整数</td>
                 <td><code>7</code></td>
-                <td>保留的正式快照数量；<code>0</code> 表示永不裁剪。仅在全量成功提交后裁剪。</td>
+                <td>保留的正式快照数量；<code>0</code> 表示永不裁剪。裁剪后自动执行对象池垃圾回收（GC）。</td>
+              </tr>
+              <tr>
+                <td><code>global.preserve_deleted</code></td>
+                <td>布尔</td>
+                <td><code>true</code></td>
+                <td>新快照中是否继续保留已在源目录删除的历史文件（默认 <code>true</code> 累计归档防误删；设为 <code>false</code> 则严格镜像源目录）。</td>
               </tr>
               <tr>
                 <td><code>global.change_rate_threshold</code></td>
@@ -1275,6 +1281,12 @@ dest   = '/data/backup/photo'   # ext4 / XFS / Btrfs 原生支持硬链接</code
                 <td>路径</td>
                 <td><span class="pill pill-red">必填</span></td>
                 <td>本地备份目录；多任务之间不可重复或互相嵌套。</td>
+              </tr>
+              <tr>
+                <td><code>jobs[].preserve_deleted</code></td>
+                <td>布尔</td>
+                <td>继承全局</td>
+                <td>可选：单独控制该任务的新快照是否保留源端已删除文件。</td>
               </tr>
               <tr>
                 <td><code>jobs[].encrypt</code></td>
@@ -1505,8 +1517,12 @@ NOV_NAS_BACK_PRIVATE_KEY="nvsec1:..." nov-nas-back restore --config config.toml 
                 <td>说明该次备份中有 N 个异常文件被容错跳过（其余文件均已正常备份与提交）。打开该快照下的 <code>manifest.json</code> 查看 <code>skipped</code> 数组或检查当日日志文件，即可看到每个文件的路径、失败阶段与具体原因。</td>
               </tr>
               <tr>
+                <td>快照目录里只有 <code>manifest.json</code>，且出现 <code>.objects/</code> 目录</td>
+                <td>这是 v3 对象池架构的正常设计：所有文件数据以无扩展名只读对象去重保存在 <code>dest/.objects/</code>，彻底避免多倍占用与误双击 Excel 改坏密文。使用 <code>nov-nas-back list</code> 可查看对象池真实物理占用，使用 <code>restore</code> 即可还原完整原目录树与可写文件，切勿手动删除 <code>.objects/</code>。</td>
+              </tr>
+              <tr>
                 <td>备份盘空间增长很快，看似未去重</td>
-                <td>检查目标硬盘是否为 <strong>exFAT / FAT32</strong>（不支持硬链接会降级为拷贝），或是否设置了 <code>keep_snapshots = 0</code> 导致历史改动不断累积；建议格式化为 NTFS（Windows）/ APFS（macOS）/ ext4（Linux）。</td>
+                <td>v3 对象池架构已在所有文件系统（含 exFAT/FAT32）实现真正去重；若空间持续增长，请运行 <code>nov-nas-back list</code> 检查是否开启了 <code>preserve_deleted = true</code> 累积了大量历史已删文件，或 <code>keep_snapshots = 0</code> 永不裁剪。若希望同步释放已删文件空间，可对该任务设置 <code>preserve_deleted = false</code> 并配置合理的 <code>keep_snapshots</code>。</td>
               </tr>
               <tr>
                 <td><code>verify</code> 报 <code>mismatch</code> 或 <code>missing</code></td>

@@ -483,7 +483,7 @@
         <ul class="nav">
           <li><a href="#overview" class="active">1. Features &amp; Data Flow</a></li>
           <li><a href="#encryption">2. Asymmetric Encryption</a></li>
-          <li><a href="#dedup">3. Hard-Link Deduplication</a></li>
+          <li><a href="#dedup">3. Object-Store Deduplication</a></li>
           <li><a href="#ransomware">4. Ransomware Defense</a></li>
         </ul>
 
@@ -504,7 +504,7 @@
       </div>
 
       <div class="sidebar-foot">
-        <div><strong>Version</strong>: v0.2.x (NVENC2)</div>
+        <div><strong>Version</strong>: v0.3.0 (v3 Object Store)</div>
         <div><strong>Platforms</strong>: Windows · macOS · Linux</div>
         <div><strong>License</strong>: MIT (Docs)</div>
       </div>
@@ -703,54 +703,54 @@
 
       <!-- 3. Deduplication -->
       <section class="card" id="dedup">
-        <h2><span class="section-num">3</span>Hard-Link Deduplication &amp; Keyless Incremental Diff</h2>
-        <p class="section-lead">How subsequent encrypted syncs achieve zero re-encryption and zero duplicate storage without ever decrypting local files.</p>
+        <h2><span class="section-num">3</span>Content-Addressed Object Store &amp; Keyless Incremental Diff (v3)</h2>
+        <p class="section-lead">All file blobs live in a read-only, extensionless <code>.objects/</code> pool while each snapshot folder contains only a lightweight <code>manifest.json</code>—delivering true zero-duplicate storage even on exFAT and preventing accidental Excel edits.</p>
 
         <div class="diagram-box">
-          <svg viewBox="0 0 900 250" width="900" height="250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Hard-link snapshot deduplication diagram">
+          <svg viewBox="0 0 900 250" width="900" height="250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="v3 content-addressed object store diagram">
             <rect x="24" y="20" width="230" height="115" rx="12" fill="#eff6ff" stroke="#60a5fa" stroke-width="1.6"/>
-            <text x="139" y="44" text-anchor="middle" font-size="13" font-weight="700" fill="#1e3a8a">Snapshot 1: 20261209-020000</text>
+            <text x="139" y="44" text-anchor="middle" font-size="13" font-weight="700" fill="#1e3a8a">Snapshot 1: manifest.json only</text>
             <rect x="42" y="56" width="194" height="28" rx="6" fill="#fff" stroke="#93c5fd"/>
-            <text x="139" y="74" text-anchor="middle" font-size="11.5" fill="#1e293b">a.jpg (cipher · first run)</text>
+            <text x="139" y="74" text-anchor="middle" font-size="11.5" fill="#1e293b">a.xlsx → obj:a1b2…</text>
             <rect x="42" y="92" width="194" height="28" rx="6" fill="#fff" stroke="#93c5fd"/>
-            <text x="139" y="110" text-anchor="middle" font-size="11.5" fill="#1e293b">b.pdf (cipher · first run)</text>
+            <text x="139" y="110" text-anchor="middle" font-size="11.5" fill="#1e293b">b.pdf → obj:c3d4…</text>
 
             <rect x="334" y="20" width="235" height="115" rx="12" fill="#f0fdfa" stroke="#2dd4bf" stroke-width="1.6"/>
-            <text x="451" y="44" text-anchor="middle" font-size="13" font-weight="700" fill="#134e4a">Snapshot 2: 20261210-020000</text>
+            <text x="451" y="44" text-anchor="middle" font-size="13" font-weight="700" fill="#134e4a">Snapshot 2: manifest.json only</text>
             <rect x="352" y="56" width="199" height="28" rx="6" fill="#dcfce7" stroke="#22c55e"/>
-            <text x="451" y="74" text-anchor="middle" font-size="11.5" font-weight="600" fill="#166534">a.jpg (unchanged → hard link)</text>
+            <text x="451" y="74" text-anchor="middle" font-size="11.2" font-weight="600" fill="#166534">a.xlsx (reused / carried over)</text>
             <rect x="352" y="92" width="199" height="28" rx="6" fill="#fef3c7" stroke="#f59e0b"/>
-            <text x="451" y="110" text-anchor="middle" font-size="11.5" font-weight="600" fill="#92400e">b.pdf (changed → new cipher)</text>
+            <text x="451" y="110" text-anchor="middle" font-size="11.2" font-weight="600" fill="#92400e">b.pdf (changed → obj:e5f6…)</text>
 
             <rect x="612" y="20" width="265" height="115" rx="12" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
-            <text x="744" y="44" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">v2 manifest.json Comparison</text>
-            <text x="628" y="68" font-size="11.5" fill="#334155">• plain_size + mtime (2s tolerance)</text>
-            <text x="628" y="88" font-size="11.5" fill="#334155">• plain_sample_hash (head/tail 4KiB)</text>
-            <text x="628" y="108" font-size="11.5" fill="#334155">• plain_hash (Keyed BLAKE3)</text>
-            <text x="628" y="126" font-size="11" font-weight="700" fill="#2563eb">→ Exact diff with zero local decryption</text>
+            <text x="744" y="44" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">v3 Manifest + Read-Only Blobs</text>
+            <text x="628" y="68" font-size="11.2" fill="#334155">• plain_size + mtime + Keyed BLAKE3</text>
+            <text x="628" y="88" font-size="11.2" fill="#334155">• Extensionless &amp; read-only (no Excel edit)</text>
+            <text x="628" y="108" font-size="11.2" fill="#334155">• preserve_deleted = true by default</text>
+            <text x="628" y="126" font-size="11" font-weight="700" fill="#2563eb">→ Auto mark-and-sweep GC after prune</text>
 
-            <rect x="92" y="182" width="160" height="48" rx="10" fill="#1e293b"/>
-            <text x="172" y="203" text-anchor="middle" font-size="11.5" font-weight="700" fill="#34d399">Inode #101 (a.jpg cipher)</text>
-            <text x="172" y="220" text-anchor="middle" font-size="10.5" fill="#cbd5e1">nlink = 2 (1x disk space)</text>
+            <rect x="78" y="182" width="184" height="48" rx="10" fill="#1e293b"/>
+            <text x="170" y="203" text-anchor="middle" font-size="11" font-weight="700" fill="#34d399">.objects/a1/b2/a1b2…</text>
+            <text x="170" y="220" text-anchor="middle" font-size="10.5" fill="#cbd5e1">Read-only blob (1x disk space)</text>
 
-            <rect x="292" y="182" width="155" height="48" rx="10" fill="#1e293b"/>
-            <text x="369" y="203" text-anchor="middle" font-size="11.5" font-weight="700" fill="#93c5fd">Inode #102 (b.pdf v1)</text>
-            <text x="369" y="220" text-anchor="middle" font-size="10.5" fill="#cbd5e1">Snapshot 1 rollback</text>
+            <rect x="286" y="182" width="170" height="48" rx="10" fill="#1e293b"/>
+            <text x="371" y="203" text-anchor="middle" font-size="11" font-weight="700" fill="#93c5fd">.objects/c3/d4/c3d4…</text>
+            <text x="371" y="220" text-anchor="middle" font-size="10.5" fill="#cbd5e1">b.pdf v1 (reclaimed by GC)</text>
 
-            <rect x="486" y="182" width="155" height="48" rx="10" fill="#1e293b"/>
-            <text x="563" y="203" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fbbf24">Inode #205 (b.pdf v2)</text>
-            <text x="563" y="220" text-anchor="middle" font-size="10.5" fill="#cbd5e1">Snapshot 2 only</text>
+            <rect x="480" y="182" width="170" height="48" rx="10" fill="#1e293b"/>
+            <text x="565" y="203" text-anchor="middle" font-size="11" font-weight="700" fill="#fbbf24">.objects/e5/f6/e5f6…</text>
+            <text x="565" y="220" text-anchor="middle" font-size="10.5" fill="#cbd5e1">b.pdf v2 (read-only cipher)</text>
 
             <path d="M 105 84 L 155 182" stroke="#22c55e" stroke-width="2" fill="none"/>
             <path d="M 380 84 L 195 182" stroke="#22c55e" stroke-width="2" stroke-dasharray="5 3" fill="none"/>
             <path d="M 185 120 L 350 182" stroke="#60a5fa" stroke-width="2" fill="none"/>
             <path d="M 480 120 L 555 182" stroke="#f59e0b" stroke-width="2" fill="none"/>
           </svg>
-          <div class="diagram-caption">Figure 3: Hard-linked ciphertexts share the same physical disk blocks; pruning old snapshots only decrements link counts</div>
+          <div class="diagram-caption">Figure 3: v3 content-addressed object store—lightweight manifest-only snapshots with true deduplication on every filesystem (including exFAT)</div>
         </div>
 
         <div class="callout tip">
-          <strong>Filesystem Note:</strong> Hard-link deduplication requires a filesystem supporting hard links on <code>dest</code>: <strong>NTFS</strong> on Windows, <strong>APFS / HFS+</strong> on macOS, or <strong>ext4 / XFS / Btrfs</strong> on Linux. Drives formatted as exFAT/FAT32 automatically fall back to normal copies without failing, but will not deduplicate across snapshots.
+          <strong>Works on Every Filesystem &amp; Seamless v2 Upgrade:</strong> Because v3 deduplicates in <code>dest/.objects/</code> instead of relying on OS hard links, you get true zero-duplicate storage on <strong>NTFS, APFS, ext4, Btrfs, AND external exFAT/FAT32 drives</strong>. Existing v1/v2 snapshots remain 100% verifiable and restorable, and unchanged v2 files are imported locally into <code>.objects/</code> with zero re-download or re-encryption on your next run.
         </div>
       </section>
 
@@ -1033,7 +1033,13 @@ dest   = '/data/backup/photo'   # ext4 / XFS / Btrfs supports hard links</code><
                 <td><code>global.keep_snapshots</code></td>
                 <td>integer</td>
                 <td><code>7</code></td>
-                <td>Number of committed snapshots to retain (<code>0</code> = never prune).</td>
+                <td>Number of committed snapshots to retain (<code>0</code> = never prune). Automatic GC runs after pruning.</td>
+              </tr>
+              <tr>
+                <td><code>global.preserve_deleted</code></td>
+                <td>boolean</td>
+                <td><code>true</code></td>
+                <td>Carry over files deleted on the NAS into new snapshots (default <code>true</code> for cumulative archival; set <code>false</code> for strict mirror).</td>
               </tr>
               <tr>
                 <td><code>global.change_rate_threshold</code></td>
@@ -1088,6 +1094,12 @@ dest   = '/data/backup/photo'   # ext4 / XFS / Btrfs supports hard links</code><
                 <td>path</td>
                 <td><span class="pill pill-red">required</span></td>
                 <td>Local backup destination directory (must not overlap across jobs).</td>
+              </tr>
+              <tr>
+                <td><code>jobs[].preserve_deleted</code></td>
+                <td>boolean</td>
+                <td>*(inherits)*</td>
+                <td>Optional per-job override controlling whether deleted source files are retained in new snapshots.</td>
               </tr>
               <tr>
                 <td><code>jobs[].encrypt</code></td>
@@ -1317,8 +1329,12 @@ NOV_NAS_BACK_PRIVATE_KEY="nvsec1:..." nov-nas-back restore --config config.toml 
                 <td>One or more problematic files were skipped so the rest of the backup could finish. Inspect the <code>skipped</code> array inside that snapshot's <code>manifest.json</code> or check the daily log file for exact paths, stages, and reasons.</td>
               </tr>
               <tr>
-                <td>Disk usage grows fast across snapshots</td>
-                <td>Check if <code>dest</code> is formatted as <strong>exFAT/FAT32</strong> (hard links unsupported, falling back to full copies) or if <code>keep_snapshots = 0</code>. Reformat to NTFS / APFS / ext4 for zero-duplicate hard linking.</td>
+                <td>Snapshots contain only <code>manifest.json</code> and a <code>.objects/</code> folder appears</td>
+                <td>Expected in v3: all file payloads are stored deduplicated, extensionless, and read-only inside <code>dest/.objects/</code> to prevent duplicate disk usage and accidental Excel edits. Run <code>nov-nas-back list</code> to see exact physical pool size, and <code>restore</code> to recover normal writable files. Never delete <code>.objects/</code>.</td>
+              </tr>
+              <tr>
+                <td>Disk usage grows across snapshots</td>
+                <td>v3 deduplicates on every filesystem (including exFAT). Growth usually comes from accumulating historical deleted files under <code>preserve_deleted = true</code> or setting <code>keep_snapshots = 0</code>. Run <code>nov-nas-back list</code> to inspect physical pool size, or set <code>preserve_deleted = false</code> with a finite <code>keep_snapshots</code> to let GC reclaim space.</td>
               </tr>
               <tr>
                 <td><code>verify</code> reports <code>mismatch</code> or <code>missing</code></td>

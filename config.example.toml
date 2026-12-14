@@ -8,8 +8,10 @@ concurrency = 4
 rate_limit_mbps = 20
 # 滚动日志输出目录（默认 logs）
 log_dir = "logs"
-# 保留的快照数量（默认 7）；0 表示不自动裁剪
+# 保留的快照数量（默认 7）；0 表示不自动裁剪（裁剪后自动对 .objects/ 执行垃圾回收）
 keep_snapshots = 7
+# 新快照中是否继续保留已在源目录删除的历史文件（默认 true：累计归档防误删；设为 false 则严格镜像源目录）
+preserve_deleted = true
 # 变化率门禁阈值：被修改文件占已有文件的比例超过该值则中止备份（默认 0.3）；0 表示禁用
 change_rate_threshold = 0.3
 # 变化率门禁绝对值兜底：被修改文件数达到该值才可能触发（默认 100）
@@ -35,6 +37,8 @@ enabled = false
 name = "photo"
 source = '\\192.168.1.10\photo\2025'
 dest   = 'D:\backup\photo'
+# 可选：单独控制本任务是否保留源端已删文件（省略则继承 global.preserve_deleted）
+# preserve_deleted = true
 # 可选：单独开启/关闭本任务加密（省略则继承 global.encryption.enabled）
 # encrypt = true
 # 可选：为本任务指定专属公钥文件或环境变量（省略则继承 global.encryption）

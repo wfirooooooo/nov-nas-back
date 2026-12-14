@@ -7,18 +7,18 @@
 
 **English** | [简体中文](README.zh-CN.md) | [Illustrated HTML Manual (EN)](docs/manual.en.html) | [图文手册 (中文)](docs/manual.html)
 
-**nov-nas-back** is a fast, lightweight offline incremental backup tool for **Synology NAS** shared folders across **Windows, macOS, and Linux**. It combines **asymmetric public-key encryption** (the backup host can only encrypt and cannot decrypt historical backups), **hard-link snapshot deduplication** (zero duplicate storage for unchanged files), and **four-layer ransomware defense** in a single standalone binary.
+**nov-nas-back** is a fast, lightweight offline incremental backup tool for **Synology NAS** shared folders across **Windows, macOS, and Linux**. It combines **asymmetric public-key encryption** (the backup host can only encrypt and cannot decrypt historical backups), a **v3 content-addressed read-only object store** (true zero-duplicate storage even on exFAT, immune to accidental Excel edits), **cumulative deleted-file preservation**, and **four-layer ransomware defense** in a single standalone binary.
 
 ---
 
 ## Highlights
 
 - **Asymmetric Public-Key Encryption (`NVENC2`)** — Hybrid **X25519 + XChaCha20-Poly1305 STREAM** authenticated encryption. The backup machine only holds the **public key (`nvpub1:...`)** for one-way encryption; the **private key (`nvsec1:...`)** stays completely offline until restore. Even if the backup machine is compromised, historical backups cannot be decrypted.
-- **Zero Duplicate Storage (Hard-Link Snapshots)** — Every backup writes atomically to `dest/.snapshots/<timestamp>/`. Subsequent runs compare source files against the previous snapshot's manifest without decrypting; unchanged files are hard-linked directly from the previous snapshot (zero re-encryption, zero re-transfer, zero extra disk space).
+- **v3 Content-Addressed Object Store & Automatic GC** — All payloads are stored deduplicated, extensionless, and **read-only** in `dest/.objects/`, while each snapshot folder (`dest/.snapshots/<timestamp>/`) contains only a tiny read-only `manifest.json`. Works with true zero-duplicate storage on **every filesystem including exFAT/FAT32**, eliminates "duplicate folder size" confusion, and prevents double-clicking encrypted `.xlsx`/`.docx` files in Office. Pruning automatically triggers crash-safe mark-and-sweep GC.
+- **Preserve Deleted Files by Default (`preserve_deleted = true`)** — Files deleted on the NAS are automatically carried over into new snapshots with zero extra disk space (overridable to `false` per job for strict mirror mode), and `restore` recovers normal writable files with original names and `mtime`.
+- **Special Filenames & Skip-on-Error Resilience** — Lossless handling for spaces, Unicode/emoji, near-255-byte names, Windows long paths (`\\?\`), case-only collisions, and legacy non-UTF-8 bytes; unreadable/locked files are skipped and recorded in `manifest.json` (`skipped`) without halting the rest of the backup.
 - **Four-Layer Ransomware Defense** — Versioned immutable snapshots, pre-copy change-rate gate, Keyed BLAKE3 content verification (catches forged timestamps), and per-snapshot integrity manifests with optional AEAD decryption auditing.
-- **Multi-Folder & Per-Job Encryption** — Back up any number of NAS folders in one config, with global defaults and per-job encryption toggles or isolated keypairs.
-- **High Performance & Bounded Memory** — Multi-core parallel scan/verify/restore, streaming 64 KiB in-place encryption, and smooth global bandwidth throttling.
-- **Cross-Platform Interoperable** — Backups created on Windows can be verified and restored on macOS or Linux (and vice versa).
+- **Multi-Folder & Cross-Platform Interoperable** — Back up any number of NAS folders with per-job encryption toggles/keypairs; backups created on Windows can be verified and restored on macOS or Linux (and vice versa), with full backward compatibility for existing v1/v2 snapshots.
 
 ---
 
@@ -69,7 +69,8 @@ Copy [`config.example.toml`](config.example.toml) to `config.toml` and configure
 concurrency = 4
 rate_limit_mbps = 20          # Global bandwidth cap in MB/s; 0 = unlimited
 log_dir = "logs"
-keep_snapshots = 7            # Snapshots to retain; 0 = never prune
+keep_snapshots = 7            # Snapshots to retain; 0 = never prune (auto GC after prune)
+preserve_deleted = true       # Retain NAS-deleted files in new snapshots (false = strict mirror)
 change_rate_threshold = 0.3   # Abort if >30% of existing files changed
 min_changed_files = 100
 verify = "sample"             # size | sample | full
