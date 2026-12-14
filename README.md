@@ -19,6 +19,7 @@
 - **Special Filenames & Skip-on-Error Resilience** — Lossless handling for spaces, Unicode/emoji, near-255-byte names, Windows long paths (`\\?\`), case-only collisions, and legacy non-UTF-8 bytes; unreadable/locked files are skipped and recorded in `manifest.json` (`skipped`) without halting the rest of the backup.
 - **Four-Layer Ransomware Defense** — Versioned immutable snapshots, pre-copy change-rate gate, Keyed BLAKE3 content verification (catches forged timestamps), and per-snapshot integrity manifests with optional AEAD decryption auditing.
 - **Multi-Folder & Cross-Platform Interoperable** — Back up any number of NAS folders with per-job encryption toggles/keypairs; backups created on Windows can be verified and restored on macOS or Linux (and vice versa), with full backward compatibility for existing v1/v2 snapshots.
+- **Outlook Email Notifications (OAuth 2.0 + Microsoft Graph API)** — Optional HTML execution reports for `run` and `verify` via Microsoft Graph over HTTPS 443 using OAuth 2.0 tokens (`client_credentials` for enterprise Microsoft 365, or `delegated` Device Code + `0600` rolling refresh token)—no legacy SMTP passwords, and notification errors never fail a backup.
 
 ---
 
@@ -182,6 +183,7 @@ nov-nas-back restore --config config.toml \
 | `list` | None | List snapshots, file counts, and encryption status. |
 | `verify` | None (`--decrypt` needs private key) | Parallel integrity check (`--all`, `--job`, `--decrypt`, `--private-key-file`, `--private-key-env`). |
 | `restore` | Private key (encrypted snapshots) | Parallel restore with decryption, length verification, and `mtime` restoration. |
+| `mail test` / `mail auth` | OAuth 2.0 Token | Send a Graph API test email (`mail test`) or run Device Code login (`mail auth` for `delegated` mode). |
 
 Exit code is `0` on success and non-zero on failure. Set `RUST_LOG=debug` for detailed per-file logs and `RAYON_NUM_THREADS` to tune parallel scan/verify/restore concurrency.
 

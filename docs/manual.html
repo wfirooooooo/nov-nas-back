@@ -677,12 +677,13 @@
         <ul class="nav">
           <li><a href="#restore-verify">9. 完整性校验与灾难恢复</a></li>
           <li><a href="#resilience">10. 特殊文件名与容错保障</a></li>
-          <li><a href="#troubleshooting">11. 常见问题与排障</a></li>
+          <li><a href="#outlook-notify">11. Outlook 邮件通知 (OAuth2)</a></li>
+          <li><a href="#troubleshooting">12. 常见问题与排障</a></li>
         </ul>
       </div>
 
       <div class="sidebar-foot">
-        <div><strong>适用版本</strong>：v0.3.0（v3 对象池）</div>
+        <div><strong>适用版本</strong>：v0.4.0（对象池 + 邮件通知）</div>
         <div><strong>运行平台</strong>：Windows / macOS / Linux</div>
         <div><strong>开源协议</strong>：MIT License</div>
       </div>
@@ -1350,6 +1351,11 @@ dest   = '/data/backup/photo'   # ext4 / XFS / Btrfs 原生支持硬链接</code
                 <td><span class="pill pill-amber">加密快照需私钥</span></td>
                 <td><code>--config</code>、<code>--job</code>、<code>--snapshot &lt;ts&gt;</code>、<code>--target &lt;dir&gt;</code>、<code>--private-key-file</code>、<code>--private-key-env</code>。并行恢复文件并还原 <code>mtime</code>。</td>
               </tr>
+              <tr>
+                <td><code>mail test</code> / <code>mail auth</code></td>
+                <td><span class="pill pill-green">OAuth2 Token</span></td>
+                <td><code>--config &lt;file&gt;</code>。<code>mail test</code> 发送测试邮件验证 Graph API 通道；<code>mail auth</code> 用于 <code>delegated</code> 委托模式执行交互式设备码授权。</td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -1474,9 +1480,88 @@ NOV_NAS_BACK_PRIVATE_KEY="nvsec1:..." nov-nas-back restore --config config.toml 
         </div>
       </section>
 
-      <!-- 11. 常见问题与排障 -->
+      <!-- 11. Outlook 邮件通知 -->
+      <section class="card" id="outlook-notify">
+        <h2><span class="section-num">11</span>Outlook 邮件通知（OAuth 2.0 Token + Graph API）</h2>
+        <p class="section-lead">通过 Microsoft Graph API 与 OAuth 2.0 令牌自动推送备份与校验报告——彻底告别已淘汰的传统 SMTP 账号密码认证，且邮件异常绝不影响主备份流程。</p>
+
+        <div class="callout tip">
+          <strong>核心设计保障：</strong>
+          <ul>
+            <li><strong>无传统邮箱密码：</strong>企业 Microsoft 365 默认使用 OAuth 2.0 <code>client_credentials</code> 应用凭据换取短期 Bearer Token；亦支持 <code>delegated</code> 设备码 + 滚动 Refresh Token 模式。</li>
+            <li><strong>纯 HTTPS（443 端口）：</strong>直接调用 Microsoft Graph <code>/sendMail</code> 接口，无需开启 Exchange SMTP AUTH，无惧企业防火墙封禁 587/465 端口。</li>
+            <li><strong>永不干扰备份主流程：</strong>通知发送失败仅记录错误日志，绝不将已成功的备份改为失败退出码，也不会回滚快照；同时支持 <code>429</code>/<code>5xx</code> 自动退避重试。</li>
+          </ul>
+        </div>
+
+        <h3>1. 企业 Microsoft 365 应用注册步骤（Microsoft Entra ID）</h3>
+        <div class="steps">
+          <div class="step">
+            <div class="step-badge">1</div>
+            <div class="step-body">
+              <h4>注册应用并记录 ID</h4>
+              <p>登录 <a href="https://entra.microsoft.com" target="_blank" rel="noopener">Microsoft Entra 管理中心</a> → <strong>应用注册（App registrations）</strong> → <strong>新建注册</strong>（单租户），记录<strong>目录（租户）ID</strong>（<code>tenant_id</code>）与<strong>应用程序（客户端）ID</strong>（<code>client_id</code>）。</p>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-badge">2</div>
+            <div class="step-body">
+              <h4>创建客户端密钥</h4>
+              <p>进入 <strong>证书和密码</strong> → <strong>新建客户端密码</strong>，复制生成的 <strong>值（Value）</strong> 存入环境变量 <code>NOV_NAS_BACK_OUTLOOK_CLIENT_SECRET</code> 或独立只读文件（严禁放进 <code>job.dest</code> 备份目录内）。</p>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-badge">3</div>
+            <div class="step-body">
+              <h4>授予最小化 Graph 权限并限定发件箱范围</h4>
+              <p>在 <strong>API 权限</strong> 中添加 <code>Microsoft Graph → 应用程序权限 → Mail.Send</code> 并点击<strong>代表租户授予管理员同意</strong>。强烈建议同时在 Exchange Online 中通过 <strong>RBAC for Applications</strong> 将该应用仅绑定到专用发件箱（如 <code>backup-bot@company.com</code>），落实最小权限原则。</p>
+            </div>
+          </div>
+        </div>
+
+        <h3>2. 配置文件与触发策略</h3>
+        <div class="code-wrap">
+          <button class="copy-btn">复制</button>
+          <pre><code>[global.notify.email]
+enabled = true
+auth_mode = "client_credentials"
+tenant_id = "11111111-2222-3333-4444-555555555555"
+client_id = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+from = "backup-bot@company.com"
+to = ["ops@company.com"]
+client_secret_env = "NOV_NAS_BACK_OUTLOOK_CLIENT_SECRET"
+# 或本地密钥文件：client_secret_file = 'C:\secure\outlook-client-secret.txt'
+
+# 触发策略：run 默认 always，verify 默认 never（可按需开启）
+notify_on = "always"            # always | on_warning | on_failure | never
+notify_on_verify = "on_failure" # never  | on_failure | always
+subject_prefix = "[nov-nas-back]"
+save_to_sent_items = false</code></pre>
+        </div>
+
+        <div class="callout">
+          <strong>中国区世纪互联（21Vianet）Microsoft 365：</strong>只需在 <code>[global.notify.email]</code> 中追加：
+          <code>authority_base_url = "https://login.partner.microsoftonline.cn"</code> 与
+          <code>graph_base_url = "https://microsoftgraph.chinacloudapi.cn"</code>。
+        </div>
+
+        <h3>3. 验证发信与委托模式授权</h3>
+        <div class="code-wrap">
+          <button class="copy-btn">复制</button>
+          <pre><code># 1. 预检配置与邮件凭据可读性（不发测试邮件）
+nov-nas-back check --config config.toml
+
+# 2. 发送测试邮件验证 Entra ID Token 与 Graph 发信通道
+nov-nas-back mail test --config config.toml
+
+# （可选）若使用 delegated 模式，首次运行设备码授权并将滚动刷新令牌以 0600 权限写入 token_file：
+nov-nas-back mail auth --config config.toml</code></pre>
+        </div>
+      </section>
+
+      <!-- 12. 常见问题与排障 -->
       <section class="card" id="troubleshooting">
-        <h2><span class="section-num">11</span>常见问题与排障手册</h2>
+        <h2><span class="section-num">12</span>常见问题与排障手册</h2>
         <p class="section-lead">汇总日常使用与加密运维中最常见的报错与处理方式。</p>
 
         <div class="table-wrap">
@@ -1527,6 +1612,10 @@ NOV_NAS_BACK_PRIVATE_KEY="nvsec1:..." nov-nas-back restore --config config.toml 
               <tr>
                 <td><code>verify</code> 报 <code>mismatch</code> 或 <code>missing</code></td>
                 <td>本地备份盘上的文件在备份后发生损坏、静默位翻转或遭篡改。立即检查硬盘 SMART 健康状态，并尝试从更早一份通过 <code>verify</code> 的快照恢复数据。</td>
+              </tr>
+              <tr>
+                <td>邮件通知报错 <code>HTTP 403 ErrorAccessDenied</code> 或 <code>AADSTS7000215</code></td>
+                <td><code>403</code> 通常是未在 Entra ID 点击「授予管理员同意」或 <code>from</code> 邮箱不在 Exchange RBAC 允许范围内；<code>AADSTS7000215</code> 表示填错了客户端密码（注意必须复制<strong>值 Value</strong> 而非密钥 ID）或密码已到期轮换。</td>
               </tr>
             </tbody>
           </table>

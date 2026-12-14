@@ -30,6 +30,39 @@ enabled = false
 # 存放公钥（nvpub1:...）的环境变量名（若已设置且非空，优先于 public_key_file）
 # public_key_env = "NOV_NAS_BACK_PUBLIC_KEY"
 
+# 执行结果邮件通知（Microsoft Outlook / Microsoft 365，基于 OAuth 2.0 Token + Graph API，无需传统邮箱密码）
+# 默认关闭；启用后邮件异常仅记录日志，绝不影响已完成备份或退出码。
+[global.notify.email]
+enabled = false
+# 认证模式："client_credentials"（默认，推荐用于企业 Microsoft 365 定时任务）| "delegated"（设备码 + 滚动 Refresh Token）
+auth_mode = "client_credentials"
+# Microsoft Entra ID 租户 ID（企业模式填租户 GUID/域名；个人 Outlook 委托模式可填 "consumers"）
+# tenant_id = "11111111-2222-3333-4444-555555555555"
+# Entra ID 应用注册的应用程序（客户端）ID
+# client_id = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+# 发件人邮箱（client_credentials 模式必填；建议在 Exchange Online 通过 RBAC 限制仅允许此单一发件箱）
+# from = "backup-bot@company.com"
+# 收件人列表（可填写多个）
+# to = ["ops@company.com"]
+# client_credentials 模式凭据来源（二选一，环境变量优先；严禁将密钥文件放在任何 job.dest 内）：
+# client_secret_env = "NOV_NAS_BACK_OUTLOOK_CLIENT_SECRET"
+# client_secret_file = 'C:\secure\outlook-client-secret.txt'
+# delegated 模式令牌文件（运行 `nov-nas-back mail auth` 生成，Unix 0600 权限原子更新）：
+# token_file = 'C:\secure\outlook-token.json'
+# `run` 备份命令通知策略："always"（默认）| "on_warning"（有跳过/失败）| "on_failure"（仅失败/熔断）| "never"
+notify_on = "always"
+# `verify` 校验命令通知策略："never"（默认）| "on_failure"（仅校验失败）| "always"
+notify_on_verify = "never"
+# 邮件主题前缀（默认 "[nov-nas-back]"）
+subject_prefix = "[nov-nas-back]"
+# HTTP 超时秒数（默认 30）
+timeout_secs = 30
+# 是否将发出的通知邮件保存到发件人「已发送邮件」（默认 false）
+save_to_sent_items = false
+# 如使用中国区世纪互联（21Vianet）Microsoft 365，可取消下方注释覆盖端点：
+# authority_base_url = "https://login.partner.microsoftonline.cn"
+# graph_base_url = "https://microsoftgraph.chinacloudapi.cn"
+
 # 每个 [[jobs]] 定义一个备份任务（源 → 目标）。
 # 源为群晖 NAS 共享文件夹的 UNC 路径；认证使用 Windows 凭据管理器已存凭据。
 # 注意：Windows 路径请用单引号包裹，避免 TOML 反斜杠转义问题。

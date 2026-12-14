@@ -499,12 +499,13 @@
         <ul class="nav">
           <li><a href="#restore-verify">9. Verification &amp; Restore</a></li>
           <li><a href="#resilience">10. Filenames &amp; Fault Tolerance</a></li>
-          <li><a href="#troubleshooting">11. Troubleshooting</a></li>
+          <li><a href="#outlook-notify">11. Outlook Email Alerts (OAuth2)</a></li>
+          <li><a href="#troubleshooting">12. Troubleshooting</a></li>
         </ul>
       </div>
 
       <div class="sidebar-foot">
-        <div><strong>Version</strong>: v0.3.0 (v3 Object Store)</div>
+        <div><strong>Version</strong>: v0.4.0 (Object Store + Mail)</div>
         <div><strong>Platforms</strong>: Windows · macOS · Linux</div>
         <div><strong>License</strong>: MIT (Docs)</div>
       </div>
@@ -1163,6 +1164,11 @@ dest   = '/data/backup/photo'   # ext4 / XFS / Btrfs supports hard links</code><
                 <td><span class="pill pill-amber">Encrypted: Private</span></td>
                 <td><code>--config</code>, <code>--job</code>, <code>--snapshot &lt;ts&gt;</code>, <code>--target &lt;dir&gt;</code>, <code>--private-key-file</code>, <code>--private-key-env</code>. Parallel restore &amp; decryption.</td>
               </tr>
+              <tr>
+                <td><code>mail test</code> / <code>mail auth</code></td>
+                <td><span class="pill pill-green">OAuth2 Token</span></td>
+                <td><code>--config &lt;file&gt;</code>. <code>mail test</code> sends a verification email via Microsoft Graph; <code>mail auth</code> runs Device Code login for <code>delegated</code> mode.</td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -1286,9 +1292,88 @@ NOV_NAS_BACK_PRIVATE_KEY="nvsec1:..." nov-nas-back restore --config config.toml 
         </div>
       </section>
 
-      <!-- 11. Troubleshooting -->
+      <!-- 11. Outlook Email Notifications -->
+      <section class="card" id="outlook-notify">
+        <h2><span class="section-num">11</span>Outlook Email Notifications (OAuth 2.0 Token + Graph API)</h2>
+        <p class="section-lead">Receive HTML execution summaries for <code>run</code> and <code>verify</code> via Microsoft Graph API using OAuth 2.0 tokens—no legacy SMTP passwords, pure HTTPS 443, and strictly non-blocking.</p>
+
+        <div class="callout tip">
+          <strong>Key Safeguards:</strong>
+          <ul>
+            <li><strong>Token-only authentication:</strong> Enterprise Microsoft 365 defaults to OAuth 2.0 <code>client_credentials</code> (headless, no interactive sign-in); <code>delegated</code> mode (Device Code + atomic <code>0600</code> rolling refresh token) is also supported.</li>
+            <li><strong>Pure HTTPS (port 443):</strong> Calls Microsoft Graph <code>/sendMail</code> directly—works behind strict firewalls and requires no Exchange SMTP AUTH.</li>
+            <li><strong>Never breaks backups:</strong> Notification errors are logged and absorbed; an already-committed backup never fails or rolls back due to transient network/mail issues. Automatic backoff retry handles HTTP <code>429</code> and <code>5xx</code>.</li>
+          </ul>
+        </div>
+
+        <h3>1. Enterprise Microsoft 365 Setup (Microsoft Entra ID)</h3>
+        <div class="steps">
+          <div class="step">
+            <div class="step-badge">1</div>
+            <div class="step-body">
+              <h4>Register an App</h4>
+              <p>Open <a href="https://entra.microsoft.com" target="_blank" rel="noopener">Microsoft Entra admin center</a> → <strong>App registrations</strong> → <strong>New registration</strong> (single tenant). Record the <strong>Directory (tenant) ID</strong> (<code>tenant_id</code>) and <strong>Application (client) ID</strong> (<code>client_id</code>).</p>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-badge">2</div>
+            <div class="step-body">
+              <h4>Create a Client Secret</h4>
+              <p>Go to <strong>Certificates &amp; secrets</strong> → <strong>New client secret</strong> and copy the secret <strong>Value</strong> into <code>NOV_NAS_BACK_OUTLOOK_CLIENT_SECRET</code> or a restricted local file (never inside any <code>job.dest</code>).</p>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-badge">3</div>
+            <div class="step-body">
+              <h4>Grant Scoped Mail.Send Permission</h4>
+              <p>Under <strong>API permissions</strong>, add <code>Microsoft Graph → Application permissions → Mail.Send</code> and click <strong>Grant admin consent</strong>. Strongly recommended: scope the app in Exchange Online via <strong>RBAC for Applications</strong> to only the dedicated sender mailbox (e.g. <code>backup-bot@company.com</code>).</p>
+            </div>
+          </div>
+        </div>
+
+        <h3>2. Configuration &amp; Trigger Policies</h3>
+        <div class="code-wrap">
+          <button class="copy-btn">Copy</button>
+          <pre><code>[global.notify.email]
+enabled = true
+auth_mode = "client_credentials"
+tenant_id = "11111111-2222-3333-4444-555555555555"
+client_id = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+from = "backup-bot@company.com"
+to = ["ops@company.com"]
+client_secret_env = "NOV_NAS_BACK_OUTLOOK_CLIENT_SECRET"
+# Or file: client_secret_file = 'C:\secure\outlook-client-secret.txt'
+
+# Trigger policies: `run` defaults to always; `verify` defaults to never
+notify_on = "always"            # always | on_warning | on_failure | never
+notify_on_verify = "on_failure" # never  | on_failure | always
+subject_prefix = "[nov-nas-back]"
+save_to_sent_items = false</code></pre>
+        </div>
+
+        <div class="callout">
+          <strong>China 21Vianet M365:</strong> Set
+          <code>authority_base_url = "https://login.partner.microsoftonline.cn"</code> and
+          <code>graph_base_url = "https://microsoftgraph.chinacloudapi.cn"</code>.
+        </div>
+
+        <h3>3. Testing &amp; Delegated Device-Code Auth</h3>
+        <div class="code-wrap">
+          <button class="copy-btn">Copy</button>
+          <pre><code># 1. Preflight check (verifies credential readability without sending mail)
+nov-nas-back check --config config.toml
+
+# 2. Send a test email through Microsoft Graph
+nov-nas-back mail test --config config.toml
+
+# (Optional) Delegated mode initial login (writes refresh token atomically with 0600 permissions)
+nov-nas-back mail auth --config config.toml</code></pre>
+        </div>
+      </section>
+
+      <!-- 12. Troubleshooting -->
       <section class="card" id="troubleshooting">
-        <h2><span class="section-num">11</span>Troubleshooting</h2>
+        <h2><span class="section-num">12</span>Troubleshooting</h2>
         <p class="section-lead">Common errors and how to resolve them quickly.</p>
 
         <div class="table-wrap">
@@ -1339,6 +1424,10 @@ NOV_NAS_BACK_PRIVATE_KEY="nvsec1:..." nov-nas-back restore --config config.toml 
               <tr>
                 <td><code>verify</code> reports <code>mismatch</code> or <code>missing</code></td>
                 <td>Files on the backup drive suffered corruption, silent bitrot, or tampering. Check drive SMART health and restore from an earlier clean snapshot.</td>
+              </tr>
+              <tr>
+                <td>Email alert fails with <code>HTTP 403 ErrorAccessDenied</code> or <code>AADSTS7000215</code></td>
+                <td><code>403</code> indicates missing admin consent on <code>Mail.Send</code> or an Exchange RBAC policy blocking the <code>from</code> mailbox. <code>AADSTS7000215</code> means the client secret value is wrong (copy the secret <strong>Value</strong>, not its Secret ID) or expired.</td>
               </tr>
             </tbody>
           </table>

@@ -19,6 +19,7 @@
 - **特殊文件名兼容与异常容错跳过** — 完整兼容空格、Emoji、255 字节长名、Windows 长路径（`\\?\`）、大小写重名与乱码字节；遇到权限不足或个别坏文件自动跳过并记录于 `manifest.json`（`skipped`），绝不中断整体流程。
 - **四层防勒索纵深防御** — 版本化不可变快照 + 变化率门禁 + 公钥 Keyed BLAKE3 内容复核（捕获伪造 mtime）+ 逐快照清单与可选 AEAD 解密审计。
 - **多目录独立配置 & 旧版无缝兼容** — 一份配置管理任意多个 NAS 文件夹，支持独立加密开关/密钥对，三平台密文互通，并 100% 兼容历史 v1/v2 快照的校验、恢复与免重传升级。
+- **Outlook 邮件通知（OAuth 2.0 + Microsoft Graph API）** — 支持在 `run`（默认开启）与 `verify`（可配置）完成后通过 Microsoft Graph API（HTTPS 443）自动发送 HTML 执行报告；企业 Microsoft 365 默认采用无密码 `client_credentials` 令牌模式（亦支持 `delegated` 设备码 + 滚动刷新令牌），邮件异常绝不影响主备份流程。
 
 ---
 
