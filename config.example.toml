@@ -18,6 +18,8 @@ change_rate_threshold = 0.3
 min_changed_files = 100
 # 内容校验级别："size" 仅元数据 | "sample" 采样哈希（默认）| "full" 全量哈希
 verify = "sample"
+# 源路径可达性检查超时秒数（默认 10），防止离线 NAS / 断连 SMB 挂载点导致 check/run 长时间卡死
+source_timeout_secs = 10
 
 # 非对称加密存储默认配置（可由单个 [[jobs]] 覆盖）
 # 备份机仅需配置公钥（nvpub1:...）即可单向加密备份，切勿在备份机留存私钥！
